@@ -4,17 +4,24 @@ parameters:
     dynamicConstantNames:
         - WP_CLI
         - ABSPATH
+        - JPATH_ROOT
     paths:
         - modules/layoutsync/src
         - modules/layoutsync/bootstrap.php
         - modules/layoutsync-wordpress/src
         - modules/layoutsync-wordpress/bootstrap.php
         - build/wordpress/layout-sync.php
+        - modules/layoutsync-joomla/src
+        - modules/layoutsync-joomla/bootstrap.php
+        - build/joomla/src
+        - build/joomla/services/provider.php
     stubFiles:
         - stubs/yootheme.stub
         - stubs/wordpress.stub
         - stubs/wpcli-utils.stub
+        - stubs/joomla.stub
     scanFiles:
         - stubs/yootheme.stub
         - stubs/wordpress.stub
         - stubs/wpcli-utils.stub
+        - stubs/joomla.stub

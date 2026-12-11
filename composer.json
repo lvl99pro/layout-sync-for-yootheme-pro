@@ -14,7 +14,8 @@
     "autoload": {
         "psr-4": {
             "LayoutSync\\": "modules/layoutsync/src/",
-            "LayoutSync\\Wordpress\\": "modules/layoutsync-wordpress/src/"
+            "LayoutSync\\Wordpress\\": "modules/layoutsync-wordpress/src/",
+            "LayoutSync\\Joomla\\": "modules/layoutsync-joomla/src/"
         }
     },
     "autoload-dev": {

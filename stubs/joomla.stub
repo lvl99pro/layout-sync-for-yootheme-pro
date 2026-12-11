@@ -1,0 +1,262 @@
+<?php
+// Signatures of the Joomla 5/6 API (and Symfony Console, which Joomla's console uses) that this
+// plugin calls. A subset; avoids a Joomla dependency. Never copy Joomla code here.
+
+namespace {
+    const JPATH_ROOT = '';
+}
+
+namespace Joomla\Database {
+    final class ParameterType
+    {
+        public const INTEGER = 'int';
+        public const STRING = 'string';
+        public const LARGE_OBJECT = 'lob';
+    }
+
+    interface QueryInterface
+    {
+        /** @param string|array<int, string> $columns */
+        public function select(string|array $columns): static;
+        public function from(string $table): static;
+        /** @param string|array<int, string> $conditions */
+        public function where(string|array $conditions): static;
+        /** @param array<int, int|string> $values */
+        public function whereIn(string $keyName, array $values): static;
+        /** @param string|array<int, string> $columns */
+        public function order(string|array $columns): static;
+        public function update(string $table): static;
+        /** @param string|array<int, string> $conditions */
+        public function set(string|array $conditions): static;
+        public function insert(string $table): static;
+        /** @param string|array<int, string> $columns */
+        public function columns(string|array $columns): static;
+        /** @param string|array<int, string> $values */
+        public function values(string|array $values): static;
+        public function delete(?string $table = null): static;
+        public function bind(string $key, mixed &$value, string $dataType = ParameterType::STRING): static;
+    }
+
+    interface DatabaseInterface
+    {
+        public function getQuery(bool $new = false): QueryInterface;
+        public function setQuery(QueryInterface|string $query, int $offset = 0, int $limit = 0): static;
+        public function loadResult(): mixed;
+        /** @return array<string, mixed>|null */
+        public function loadAssoc(): ?array;
+        /** @return list<array<string, mixed>> */
+        public function loadAssocList(): array;
+        public function execute(): bool;
+        public function getAffectedRows(): int;
+        /**
+         * @param string|array<int, string> $name
+         * @return ($name is string ? string : array<int, string>)
+         */
+        public function quoteName(string|array $name): string|array;
+        public function quote(string $text): string;
+        public function insertObject(string $table, object &$object, ?string $key = null): bool;
+        /** @param string|array<int, string> $key */
+        public function updateObject(string $table, object &$object, string|array $key, bool $nulls = false): bool;
+    }
+}
+
+namespace Joomla\Database\Exception {
+    class ExecutionFailureException extends \RuntimeException {}
+}
+
+namespace Joomla\DI {
+    interface ServiceProviderInterface
+    {
+        public function register(Container $container): void;
+    }
+
+    class Container
+    {
+        public function set(string $key, mixed $value, bool $shared = false, bool $protected = false): static {}
+
+        /**
+         * @template T of object
+         * @param class-string<T> $id
+         * @return T
+         */
+        public function get(string $id): object {}
+    }
+}
+
+namespace Joomla\Event {
+    interface SubscriberInterface
+    {
+        /** @return array<string, string|array{0: string, 1: int}> */
+        public static function getSubscribedEvents(): array;
+    }
+
+    final class Priority
+    {
+        public const HIGH = 100;
+        public const NORMAL = 0;
+    }
+
+    interface EventInterface
+    {
+        /** @return array<int|string, mixed> */
+        public function getArguments(): array;
+    }
+
+    interface DispatcherInterface
+    {
+        public function addListener(string $eventName, callable $callback, int $priority = 0): bool;
+    }
+}
+
+namespace Joomla\Application {
+    final class ApplicationEvents
+    {
+        public const BEFORE_EXECUTE = 'application.before_execute';
+    }
+}
+
+namespace Joomla\Application\Event {
+    class ApplicationEvent implements \Joomla\Event\EventInterface
+    {
+        public function getArguments(): array {}
+        public function getApplication(): object {}
+    }
+}
+
+namespace Joomla\CMS {
+    class Factory
+    {
+        public static function getContainer(): \Joomla\DI\Container {}
+        public static function getApplication(): \Joomla\CMS\Application\CMSApplication {}
+    }
+}
+
+namespace Joomla\CMS\User {
+    class User
+    {
+        public int $id;
+        public string $name;
+        public string $username;
+    }
+
+    interface UserFactoryInterface
+    {
+        public function loadUserById(int $id): User;
+    }
+}
+
+namespace Joomla\CMS\MVC\Model {
+    class BaseDatabaseModel
+    {
+        public function getError(): string {}
+    }
+}
+
+namespace Joomla\Component\Content\Administrator\Model {
+    class ArticleModel extends \Joomla\CMS\MVC\Model\BaseDatabaseModel
+    {
+        public function getItem(?int $pk = null): object|false {}
+        /** @param array<string, mixed> $data */
+        public function save(array $data): bool {}
+        protected function preprocessData(string $context, mixed &$data, string $group = 'content'): void {}
+    }
+}
+
+namespace Joomla\CMS\MVC\Factory {
+    interface MVCFactoryInterface
+    {
+        /** @param array<string, mixed> $config */
+        public function createModel(string $name, string $prefix = '', array $config = []): \Joomla\CMS\MVC\Model\BaseDatabaseModel;
+    }
+}
+
+namespace Joomla\CMS\Extension {
+    interface ComponentInterface
+    {
+        public function getMVCFactory(): \Joomla\CMS\MVC\Factory\MVCFactoryInterface;
+    }
+
+    interface PluginInterface {}
+}
+
+namespace Joomla\CMS\Application {
+    class CMSApplication
+    {
+        public function getIdentity(): ?\Joomla\CMS\User\User {}
+        public function getDispatcher(): \Joomla\Event\DispatcherInterface {}
+        public function bootComponent(string $component): \Joomla\CMS\Extension\ComponentInterface {}
+    }
+
+    class ConsoleApplication extends CMSApplication
+    {
+        public function addCommand(\Joomla\Console\Command\AbstractCommand $command): mixed {}
+    }
+}
+
+
+namespace Joomla\CMS\Plugin {
+    abstract class CMSPlugin
+    {
+        /** @param array<string, mixed> $config */
+        public function __construct(\Joomla\Event\DispatcherInterface $dispatcher, array $config = []) {}
+        public function getApplication(): \Joomla\CMS\Application\CMSApplication {}
+        public function setApplication(\Joomla\CMS\Application\CMSApplication $application): void {}
+    }
+
+    class PluginHelper
+    {
+        public static function getPlugin(string $type, ?string $plugin = null): mixed {}
+    }
+}
+
+namespace Joomla\Console\Command {
+    abstract class AbstractCommand
+    {
+        public function __construct(?string $name = null) {}
+        public function setDescription(string $description): void {}
+        public function addArgument(string $name, ?int $mode = null, string $description = '', mixed $default = null): static {}
+        /** @param string|array<int, string>|null $shortcut */
+        public function addOption(string $name, string|array|null $shortcut = null, ?int $mode = null, string $description = '', mixed $default = null): static {}
+        protected function configure(): void {}
+        abstract protected function doExecute(\Symfony\Component\Console\Input\InputInterface $input, \Symfony\Component\Console\Output\OutputInterface $output): int;
+    }
+}
+
+namespace Symfony\Component\Console\Input {
+    interface InputInterface
+    {
+        public function getArgument(string $name): mixed;
+        public function getOption(string $name): mixed;
+    }
+
+    class InputArgument
+    {
+        public const REQUIRED = 1;
+        public const OPTIONAL = 2;
+    }
+
+    class InputOption
+    {
+        public const VALUE_NONE = 1;
+        public const VALUE_REQUIRED = 2;
+    }
+}
+
+namespace Symfony\Component\Console\Output {
+    interface OutputInterface {}
+}
+
+namespace Symfony\Component\Console\Style {
+    class SymfonyStyle
+    {
+        public function __construct(\Symfony\Component\Console\Input\InputInterface $input, \Symfony\Component\Console\Output\OutputInterface $output) {}
+        /**
+         * @param list<string> $headers
+         * @param list<list<mixed>> $rows
+         */
+        public function table(array $headers, array $rows): void {}
+        public function success(string $message): void {}
+        public function error(string $message): void {}
+        public function writeln(string $message): void {}
+    }
+}

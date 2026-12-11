@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<extension type="plugin" group="system" method="upgrade">
+    <name>System - Layout Sync for YOOtheme Pro</name>
+    <version>{{VERSION}}</version>
+    <description>Version history, restore and a concurrent-save guard for YOOtheme Pro settings, templates, library and article layouts. Not affiliated with YOOtheme GmbH.</description>
+    <creationDate>{{DATE}}</creationDate>
+    <license>GPL-2.0-or-later</license>
+    <namespace path="src">Joomla\Plugin\System\LayoutSync</namespace>
+    <install>
+        <sql>
+            <file driver="mysql" charset="utf8">sql/install.mysql.sql</file>
+        </sql>
+    </install>
+    <update>
+        <schemas>
+            <schemapath type="mysql">sql/updates/mysql</schemapath>
+        </schemas>
+    </update>
+    <!-- No uninstall SQL on purpose: the history may be the only copy of a deleted item. -->
+    <files>
+        <folder plugin="layoutsync">services</folder>
+        <folder>src</folder>
+        <folder>sql</folder>
+        <folder>modules</folder>
+        <folder>vendor</folder>
+        <filename>LICENSE</filename>
+        <filename>NOTICE</filename>
+    </files>
+</extension>

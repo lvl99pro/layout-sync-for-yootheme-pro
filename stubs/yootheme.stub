@@ -8,6 +8,8 @@ class Application
     public static function getInstance(): static {}
 
     public function load(string $path): static {}
+
+    public function extend(string $id, callable $callback): void {}
 }
 
 class Config
@@ -41,10 +43,10 @@ class Metadata
 
 /**
  * @template T of object
- * @param class-string<T> $id
- * @return T
+ * @param class-string<T>|null $id
+ * @return ($id is null ? Application : T)
  */
-function app(string $id) {}
+function app(?string $id = null) {}
 
 namespace YOOtheme\Http;
 
@@ -65,4 +67,12 @@ class Builder
 
     /** @param array<string, mixed> $params */
     public function render(mixed $node, array $params = []): ?string {}
+}
+
+namespace YOOtheme;
+
+class Storage implements \JsonSerializable
+{
+    public function isModified(): bool {}
+    public function jsonSerialize(): mixed {}
 }
