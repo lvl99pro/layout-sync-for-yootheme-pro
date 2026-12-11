@@ -1,0 +1,20 @@
+parameters:
+    level: 8
+    # Defined by WordPress at runtime; their stub values must not be treated as constant.
+    dynamicConstantNames:
+        - WP_CLI
+        - ABSPATH
+    paths:
+        - modules/layoutsync/src
+        - modules/layoutsync/bootstrap.php
+        - modules/layoutsync-wordpress/src
+        - modules/layoutsync-wordpress/bootstrap.php
+        - build/wordpress/layout-sync.php
+    stubFiles:
+        - stubs/yootheme.stub
+        - stubs/wordpress.stub
+        - stubs/wpcli-utils.stub
+    scanFiles:
+        - stubs/yootheme.stub
+        - stubs/wordpress.stub
+        - stubs/wpcli-utils.stub

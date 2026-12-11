@@ -1,0 +1,68 @@
+<?php
+// Signatures only, written from YOOtheme Pro 5.0.58's public API. Never copy YOOtheme code here.
+
+namespace YOOtheme;
+
+class Application
+{
+    public static function getInstance(): static {}
+
+    public function load(string $path): static {}
+}
+
+class Config
+{
+    public function get(string $key, mixed $default = null): mixed {}
+
+    public function set(string $key, mixed $value): static {}
+
+    public function del(string $key): static {}
+}
+
+class Translator
+{
+    public function addResource(mixed $resource, ?string $locale = null): static {}
+}
+
+namespace YOOtheme\View;
+
+class MetadataObject {}
+
+namespace YOOtheme;
+
+class Metadata
+{
+    /**
+     * @param string|array<string, mixed> $value
+     * @param array<string, mixed> $attributes
+     */
+    public function set(string $name, string|array $value, array $attributes = []): View\MetadataObject {}
+}
+
+/**
+ * @template T of object
+ * @param class-string<T> $id
+ * @return T
+ */
+function app(string $id) {}
+
+namespace YOOtheme\Http;
+
+class Exception extends \RuntimeException
+{
+    public function __construct(int $code, string $message = '') {}
+}
+
+namespace YOOtheme;
+
+class Builder
+{
+    /** @param array<string, mixed> $params */
+    public function withParams(array $params = []): self {}
+
+    /** @param array<string, mixed> $params */
+    public function load(string $data, array $params = []): ?object {}
+
+    /** @param array<string, mixed> $params */
+    public function render(mixed $node, array $params = []): ?string {}
+}

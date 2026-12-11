@@ -1,0 +1,9 @@
+Layout Sync for YOOtheme Pro
+Licensed under GPL-2.0-or-later (see LICENSE).
+
+Third-party material
+--------------------
+
+YOOtheme Starter Plugin / starter-utils (https://github.com/yootheme/starter-plugin)
+Copyright (c) YOOtheme GmbH — MIT License.
+Used: plugin entry file structure (build/wordpress/layout-sync.php).

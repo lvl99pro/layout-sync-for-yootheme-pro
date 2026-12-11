@@ -1,0 +1,9 @@
+/vendor/
+/dist/
+.phpunit.result.cache
+.phpactor.json
+.idea/
+.vscode/
+.DS_Store
+/.playwright/
+/.playwright-cli/

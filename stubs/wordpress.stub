@@ -1,0 +1,88 @@
+<?php
+// Signatures of the WordPress (and WP-CLI) API this plugin calls (subset; avoids a stubs dependency).
+
+const ABSPATH = '';
+const ARRAY_A = 'ARRAY_A';
+const WP_CLI = true;
+
+class WP_Post
+{
+    public int $ID;
+    public string $post_type;
+    public string $post_title;
+    public string $post_content;
+}
+
+class WP_User
+{
+    public string $display_name;
+}
+
+class WP_Error
+{
+    public function get_error_message(): string {}
+}
+
+class wpdb
+{
+    public string $prefix;
+    public int $insert_id;
+
+    public function prepare(string $query, mixed ...$args): string {}
+    public function query(string $query): int|bool {}
+    public function get_var(string $query): ?string {}
+    /** @return array<string, mixed>|null */
+    public function get_row(string $query, string $output = 'OBJECT'): ?array {}
+    /** @return list<array<string, mixed>>|null */
+    public function get_results(string $query, string $output = 'OBJECT'): ?array {}
+    /**
+     * @param array<string, mixed> $data
+     * @param list<string> $format
+     */
+    public function insert(string $table, array $data, array $format = []): int|false {}
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $where
+     * @param list<string> $format
+     * @param list<string> $where_format
+     */
+    public function update(string $table, array $data, array $where, array $format = [], array $where_format = []): int|false {}
+    public function get_charset_collate(): string {}
+}
+
+/** @return array<string, string> */
+function dbDelta(string $queries): array {}
+function get_option(string $option, mixed $default_value = false): mixed {}
+function update_option(string $option, mixed $value, ?bool $autoload = null): bool {}
+function delete_option(string $option): bool {}
+function get_theme_mod(string $name, mixed $default_value = false): mixed {}
+function set_theme_mod(string $name, mixed $value): bool {}
+function get_post(int $post): ?WP_Post {}
+function get_the_title(int $post = 0): string {}
+/** @param array<string, mixed> $postarr */
+function wp_update_post(array $postarr, bool $wp_error = false): int|WP_Error {}
+/** @phpstan-assert-if-true WP_Error $thing */
+function is_wp_error(mixed $thing): bool {}
+/**
+ * @template T
+ * @param T $value
+ * @return T
+ */
+function wp_slash(mixed $value): mixed {}
+function get_userdata(int $user_id): WP_User|false {}
+function get_current_user_id(): int {}
+function current_user_can(string $capability, mixed ...$args): bool {}
+function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): bool {}
+function register_deactivation_hook(string $file, callable $callback): void {}
+function wp_next_scheduled(string $hook): int|false {}
+function wp_schedule_event(int $timestamp, string $recurrence, string $hook): bool {}
+function wp_clear_scheduled_hook(string $hook): int|false {}
+function esc_html__(string $text, string $domain = 'default'): string {}
+
+class WP_CLI
+{
+    public static function add_command(string $name, object|callable|string $callable): bool {}
+    public static function line(string $message = ''): void {}
+    public static function success(string $message): void {}
+    public static function error(string $message): never {}
+}
