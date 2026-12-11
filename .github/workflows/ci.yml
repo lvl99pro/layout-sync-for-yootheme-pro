@@ -1,0 +1,51 @@
+# Static checks, unit tests and the package build. The e2e suites (tests/e2e/) need YOOtheme Pro
+# (commercial) in a WordPress/Joomla sandbox and a headed browser, so they run locally only
+# (README "Checks").
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Static checks, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          tools: composer:2.11.3 # pinned; bump by hand, 7 days after a release
+          coverage: none
+
+      - name: Install (from the lockfile)
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint, static analysis, unit tests
+        run: composer check
+
+      - name: Browser scripts parse
+        run: |
+          node --check modules/layoutsync/assets/panel.js
+          node --check modules/layoutsync/assets/clipboard.js
+
+      # shellcheck ships with GitHub's ubuntu runner but not with act's image; locally run it directly.
+      - name: Shell scripts
+        if: ${{ !env.ACT }}
+        run: shellcheck bin/build.sh bin/audit tests/e2e/*.sh
+
+      - name: Build both packages
+        run: bin/build.sh all 0.0.0-ci

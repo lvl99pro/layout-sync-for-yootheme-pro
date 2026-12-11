@@ -2,7 +2,7 @@
     "name": "yootheme-layoutsync/layoutsync",
     "description": "Layout Sync for YOOtheme Pro: version history, restore, a concurrent-save guard and a cross-site clipboard for settings, templates, library and page layouts.",
     "type": "project",
-    "license": "GPL-2.0-or-later",
+    "license": "MIT",
     "require": {
         "php": ">=8.1"
     },

@@ -4,7 +4,7 @@
     <version>{{VERSION}}</version>
     <description>Version history, restore and a concurrent-save guard for YOOtheme Pro settings, templates, library and article layouts. Not affiliated with YOOtheme GmbH.</description>
     <creationDate>{{DATE}}</creationDate>
-    <license>GPL-2.0-or-later</license>
+    <license>MIT</license>
     <scriptfile>script.php</scriptfile>
     <namespace path="src">Joomla\Plugin\System\LayoutSync</namespace>
     <install>

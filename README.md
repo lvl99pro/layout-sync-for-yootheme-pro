@@ -1,7 +1,8 @@
 # Layout Sync for YOOtheme Pro
 
 Version history, restore and a concurrent-save guard for YOOtheme Pro: theme settings, templates,
-library items and page layouts. Open source (GPL-2.0-or-later). Not affiliated with YOOtheme GmbH.
+library items and page layouts. Open source (MIT). Not affiliated with or endorsed by YOOtheme GmbH; "YOOtheme" is a trademark of
+its owners.
 
 - **Spec:** [`../docs/specs/layout-sync.md`](../docs/specs/layout-sync.md)
 - **Spikes:** [`../page-builder/poc/layout-sync/`](../page-builder/poc/layout-sync/README.md)
@@ -136,7 +137,10 @@ tests/e2e/                     sandbox suites (WP-CLI, browser)
 ```
 composer check                     # Pint, PHPStan level 8, Pest (46 tests)
 bin/audit yootheme_wp_5.0.56.zip   # does this YOOtheme still have what Layout Sync relies on?
-bin/build.sh all 0.1.0-dev         # dist/layoutsync-{wordpress,joomla}-0.1.0-dev.zip
+bin/build.sh all 0.1.0             # dist/layoutsync-{wordpress,joomla}-0.1.0.zip + SHA256SUMS;
+                                   # reproducible: same commit, same bytes (times from the commit)
+act -j check                       # the GitHub CI job, locally (static checks, unit tests, build)
+pre-commit run --all-files         # gitleaks
 tests/e2e/wp-cli.sh                # 22 checks on the sandbox (:8080)
 tests/e2e/joomla.sh                # 22 checks on the sandbox (:8090), YOOtheme routes + console (headed)
 tests/e2e/ui-conflict.sh           # 11 checks, real customizer, two users (headed)
@@ -158,6 +162,10 @@ Results on 2026-12-11 (YOOtheme 5.0.56, WordPress 7.1.5, Joomla 6.2.2, PHP 8.4):
 - `ui-clipboard.sh` (both sites): 26/26.
 - opengrep: 0 findings, 0 errors, 70 files (PHP, JS, shell).
 - gitleaks: no hits outside `vendor/` (known false positives in `phpstan.phar`).
+
+CI (`.github/workflows/ci.yml`) runs the static checks, unit tests and the build; the e2e suites
+need YOOtheme Pro (commercial) and stay local. Actions are pinned by SHA; Dependabot updates wait
+7 days after a release.
 
 **e2e notes.** The sandbox is shared, so the suites touch only their own items. While the suites
 ran, other sessions saved the theme config (M3: the first run of `wp-cli.sh` and both
