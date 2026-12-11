@@ -1,5 +1,7 @@
 parameters:
     level: 8
+    # The plugin floor (composer.json "php": ">=8.1"): newer syntax is an error even on PHP 8.4.
+    phpVersion: 80100
     # Defined by WordPress at runtime; their stub values must not be treated as constant.
     dynamicConstantNames:
         - WP_CLI

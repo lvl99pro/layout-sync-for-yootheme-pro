@@ -4,9 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.1.0] — unreleased
+## [0.1.0] - 2026-12-11
 
-First release, for YOOtheme Pro 5.0.x on WordPress and Joomla (PHP 8.1+). Licensed MIT.
+First release, for YOOtheme Pro 5.0.x on WordPress and Joomla (PHP 8.1+). Licensed MIT. Below
+1.0, a minor version may still change stored data; the changelog will say so.
+
+Tested with YOOtheme Pro 5.0.56, WordPress 7.1.5 and Joomla 6.2.2 on PHP 8.4 (browser suites on
+Chrome only).
 
 ### Added
 
