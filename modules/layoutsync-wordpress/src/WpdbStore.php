@@ -66,7 +66,7 @@ final class WpdbStore implements Store
         return is_array($row) ? self::event($row) : null;
     }
 
-    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0): array
+    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array
     {
         global $wpdb;
         $where = ['1 = 1'];
@@ -78,6 +78,12 @@ final class WpdbStore implements Store
         if ($item !== null) {
             $where[] = 'item = %s';
             $args[] = $item;
+        }
+        foreach ([['author_id = %d', $author], ['created_at >= %d', $since], ['created_at <= %d', $until]] as [$clause, $value]) {
+            if ($value !== null) {
+                $where[] = $clause;
+                $args[] = $value;
+            }
         }
         $args[] = max(0, min($limit, self::MAX_ROWS));
         $args[] = max(0, $offset);

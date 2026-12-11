@@ -137,6 +137,8 @@ namespace Joomla\CMS\User {
         public int $id;
         public string $name;
         public string $username;
+
+        public function authorise(string $action, ?string $assetname = null): bool {}
     }
 
     interface UserFactoryInterface
@@ -258,5 +260,12 @@ namespace Symfony\Component\Console\Style {
         public function success(string $message): void {}
         public function error(string $message): void {}
         public function writeln(string $message): void {}
+    }
+}
+
+namespace Joomla\CMS\Uri {
+    class Uri
+    {
+        public static function root(bool $pathonly = false, ?string $path = null): string {}
     }
 }

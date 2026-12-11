@@ -76,3 +76,22 @@ class Storage implements \JsonSerializable
     public function isModified(): bool {}
     public function jsonSerialize(): mixed {}
 }
+
+namespace YOOtheme\Http;
+
+class Request
+{
+    public function getParam(string $key, mixed $default = null): mixed {}
+}
+
+class Response
+{
+    public function withJson(mixed $data, ?int $status = null, int $options = 0): static {}
+}
+
+namespace YOOtheme;
+
+class Path
+{
+    public static function get(string $path, ?string $base = null): string {}
+}

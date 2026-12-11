@@ -76,7 +76,7 @@ J layoutsync:restore "$(last_id lse2e-a)" --before >/dev/null
 check "J2 undo" "$(lib lse2e-a)" "NULL"
 
 echo "== J3 preview a restore"
-ADDED=$(J layoutsync:list --item=lse2e-a --format=csv | grep ',added,' | cut -d, -f1)
+ADDED=$(grep -m1 ',added,' <<<"$(J layoutsync:list --item=lse2e-a --format=csv)" | cut -d, -f1)
 lib_set lse2e-a "$(layout 'E2E A v3' | sed "s/^{type/{name: 'E2E A v3', type/")" >/dev/null
 SHOW="$(J layoutsync:show "$DEL" --before)"
 check "J3 show name" "$SHOW" "name: E2E A v3 → E2E A v2"

@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace LayoutSync\Joomla;
 
 use Joomla\CMS\Factory;
+use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\User\UserFactoryInterface;
+use LayoutSync\Event;
+use LayoutSync\Kind;
 use LayoutSync\Platform;
 use YOOtheme\Config;
 
@@ -65,6 +68,28 @@ final class JoomlaPlatform implements Platform
         $user = Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($id);
 
         return (string) ($user->name ?: $user->username);
+    }
+
+    public function siteRoot(): string
+    {
+        return rtrim(Uri::root(), '/') . '/';
+    }
+
+    public function canView(): bool
+    {
+        return (bool) Factory::getApplication()->getIdentity()?->authorise('core.edit', 'com_templates');
+    }
+
+    public function canRestore(Event $event): bool
+    {
+        if ($event->kind !== Kind::Page) {
+            return $this->canView();
+        }
+        $user = Factory::getApplication()->getIdentity();
+
+        // Edit, or edit own for the article's author.
+        return $user !== null && ($user->authorise('core.edit', "com_content.article.{$event->item}")
+            || ($user->authorise('core.edit.own', "com_content.article.{$event->item}") && Db::articleAuthor((int) $event->item) === (int) $user->id));
     }
 
     /** @param array<mixed> $values */

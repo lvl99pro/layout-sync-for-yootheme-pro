@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LayoutSync\Wordpress;
 
+use LayoutSync\Event;
+use LayoutSync\Kind;
 use LayoutSync\Platform;
 
 final class WordpressPlatform implements Platform
@@ -43,5 +45,20 @@ final class WordpressPlatform implements Platform
         $user = $id > 0 ? get_userdata($id) : false;
 
         return $user ? (string) $user->display_name : '';
+    }
+
+    public function siteRoot(): string
+    {
+        return trailingslashit(home_url('/'));
+    }
+
+    public function canView(): bool
+    {
+        return current_user_can('edit_theme_options');
+    }
+
+    public function canRestore(Event $event): bool
+    {
+        return $event->kind === Kind::Page ? current_user_can('edit_post', (int) $event->item) : $this->canView();
     }
 }

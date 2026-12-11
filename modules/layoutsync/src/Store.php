@@ -18,11 +18,11 @@ interface Store
     public function get(int $id): ?Event;
 
     /**
-     * Newest first.
+     * Newest first. `$since` / `$until` are Unix times, both inclusive.
      *
      * @return list<Event>
      */
-    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0): array;
+    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array;
 
     /**
      * Every (kind, item) pair that has events, for retention.

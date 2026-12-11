@@ -86,3 +86,6 @@ class WP_CLI
     public static function success(string $message): void {}
     public static function error(string $message): never {}
 }
+
+function trailingslashit(string $value): string {}
+function home_url(string $path = "", ?string $scheme = null): string {}

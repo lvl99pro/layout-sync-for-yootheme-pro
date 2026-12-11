@@ -16,4 +16,13 @@ interface Platform
     public function currentUser(): int;
 
     public function userName(int $id): string;
+
+    /** The site's public root URL with a trailing slash, for absolute media URLs in the clipboard. */
+    public function siteRoot(): string;
+
+    /** May the current user see the history? The same right as saving the theme settings. */
+    public function canView(): bool;
+
+    /** May the current user restore this event's item? Pages also need the right to edit that page. */
+    public function canRestore(Event $event): bool;
 }

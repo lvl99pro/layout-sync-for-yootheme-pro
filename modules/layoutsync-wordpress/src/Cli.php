@@ -106,7 +106,7 @@ final class Cli
     public function restore(array $args, array $assoc): void
     {
         $event = $this->store->get((int) $args[0]) ?? \WP_CLI::error("event {$args[0]} not found");
-        $allowed = $event->kind === Kind::Page ? current_user_can('edit_post', (int) $event->item) : current_user_can('edit_theme_options');
+        $allowed = $this->platform->canRestore($event);
         if (!$allowed) {
             \WP_CLI::error('Insufficient rights (run with --user=<admin>).');
         }

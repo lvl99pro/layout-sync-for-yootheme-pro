@@ -42,9 +42,10 @@ final class MemoryStore implements Store
         return $this->events[$id] ?? null;
     }
 
-    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0): array
+    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array
     {
-        $found = array_filter($this->events, static fn(Event $e) => ($kind === null || $e->kind === $kind) && ($item === null || $e->item === $item));
+        $found = array_filter($this->events, static fn(Event $e) => ($kind === null || $e->kind === $kind) && ($item === null || $e->item === $item)
+            && ($author === null || $e->authorId === $author) && ($since === null || $e->createdAt >= $since) && ($until === null || $e->createdAt <= $until));
         krsort($found);
 
         return array_values(array_slice($found, $offset, $limit));

@@ -40,7 +40,7 @@ wp layoutsync restore "$RESTORED" --before >/dev/null
 check "E2 undo" "$(lib lse2e-a)" "null"
 
 echo "== E3 preview: what a restore would change"
-ADDED=$(wp layoutsync list --item=lse2e-a --format=csv | grep ',added,' | cut -d, -f1)
+ADDED=$(grep -m1 ',added,' <<<"$(wp layoutsync list --item=lse2e-a --format=csv)" | cut -d, -f1)
 lib_set lse2e-a '{"name":"E2E A v3","type":"layout","children":[]}'
 check "E3 show" "$(wp layoutsync show "$ADDED")" "[changed] name: E2E A v3 → E2E A"
 check "E3 show tree" "$(wp layoutsync show "$ADDED")" "[added] Section 1"

@@ -99,7 +99,7 @@ final class JoomlaStore implements Store
         return is_array($row) ? self::event($row) : null;
     }
 
-    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0): array
+    public function query(?Kind $kind = null, ?string $item = null, int $limit = 50, int $offset = 0, ?int $author = null, ?int $since = null, ?int $until = null): array
     {
         $db = Db::db();
         $query = $db->getQuery(true)
@@ -112,6 +112,15 @@ final class JoomlaStore implements Store
         }
         if ($item !== null) {
             $query->where($db->quoteName('item') . ' = :item')->bind(':item', $item);
+        }
+        if ($author !== null) {
+            $query->where($db->quoteName('author_id') . ' = :author')->bind(':author', $author, ParameterType::INTEGER);
+        }
+        if ($since !== null) {
+            $query->where($db->quoteName('created_at') . ' >= :since')->bind(':since', $since, ParameterType::INTEGER);
+        }
+        if ($until !== null) {
+            $query->where($db->quoteName('created_at') . ' <= :until')->bind(':until', $until, ParameterType::INTEGER);
         }
         $rows = $db->setQuery($query, max(0, $offset), max(0, min($limit, self::MAX_ROWS)))->loadAssocList();
 

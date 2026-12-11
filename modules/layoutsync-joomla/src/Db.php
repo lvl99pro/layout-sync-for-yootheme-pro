@@ -108,6 +108,18 @@ final class Db
         return (string) $db->setQuery($query)->loadResult();
     }
 
+    public static function articleAuthor(int $id): int
+    {
+        $db = self::db();
+        $query = $db->getQuery(true)
+            ->select($db->quoteName('created_by'))
+            ->from($db->quoteName('#__content'))
+            ->where($db->quoteName('id') . ' = :id')
+            ->bind(':id', $id, ParameterType::INTEGER);
+
+        return (int) $db->setQuery($query)->loadResult();
+    }
+
     public static function state(string $name): mixed
     {
         $db = self::db();
