@@ -120,6 +120,32 @@ final class Db
         return (int) $db->setQuery($query)->loadResult();
     }
 
+    /** @return array<mixed> params of plg_system_layoutsync */
+    public static function pluginParams(): array
+    {
+        $db = self::db();
+        $query = $db->getQuery(true)
+            ->select($db->quoteName('params'))
+            ->from($db->quoteName('#__extensions'))
+            ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')]);
+        $params = json_decode((string) $db->setQuery($query)->loadResult(), true);
+
+        return is_array($params) ? $params : [];
+    }
+
+    /** @param array<mixed> $params */
+    public static function setPluginParams(array $params): void
+    {
+        $db = self::db();
+        $json = (string) json_encode($params, JSON_UNESCAPED_SLASHES);
+        $query = $db->getQuery(true)
+            ->update($db->quoteName('#__extensions'))
+            ->set($db->quoteName('params') . ' = :params')
+            ->where([$db->quoteName('element') . ' = ' . $db->quote('layoutsync'), $db->quoteName('folder') . ' = ' . $db->quote('system'), $db->quoteName('type') . ' = ' . $db->quote('plugin')])
+            ->bind(':params', $json);
+        $db->setQuery($query)->execute();
+    }
+
     public static function state(string $name): mixed
     {
         $db = self::db();

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Release audit: does a YOOtheme Pro release still have what Layout Sync relies on?
+# Run it on every new YOOtheme version before telling users it works (spec §10).
+#
+# Usage: bin/audit <yootheme zip | unpacked theme (WordPress) | unpacked package or template (Joomla)>
+#
+# Checks plain strings in YOOtheme's own files; no code is run. A FAIL names what changed, so
+# the matching part of Layout Sync can be re-checked (clipboard, routes, save hooks, console boot).
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+src="${1:-}"
+[[ -n "$src" && -e "$src" ]] || { echo "usage: bin/audit <yootheme zip or directory>" >&2; exit 2; }
+
+work=""
+# shellcheck disable=SC2329 # called by the EXIT trap
+cleanup() { [[ -z "$work" ]] || rm -rf "$work"; }
+trap cleanup EXIT
+if [[ -f "$src" ]]; then
+  work="$(mktemp -d)"
+  unzip -q "$src" -d "$work"
+  src="$work"
+fi
+
+# The theme root holds packages/ and assets/admin/js/customizer.js (WordPress theme, Joomla template).
+js="$(find "$src" -path '*/assets/admin/js/customizer.js' -print -quit)"
+[[ -n "$js" ]] || { echo "audit: no assets/admin/js/customizer.js under $1" >&2; exit 2; }
+theme="$(dirname "$(dirname "$(dirname "$(dirname "$js")")")")"
+pkg="$theme/packages"
+if [[ -d "$pkg/platform-joomla" ]]; then cms=joomla; else cms=wordpress; fi
+version="$(grep -m1 -oE 'Version: *[0-9][^ ]*' "$theme/style.css" 2>/dev/null | awk '{print $2}' || true)"
+[[ -n "$version" ]] || version="$(grep -rhoE '<version>[^<]+' "$src" --include='*.xml' 2>/dev/null | head -1 | sed 's/<version>//' || true)"
+echo "YOOtheme ${version:-unknown} ($cms): $theme"
+
+fail=0
+has() {   # name file fixed-string [what it protects]
+  if [[ -f "$2" ]] && grep -qF -- "$3" "$2"; then
+    echo "PASS $1"
+  else
+    local where="${2#"$theme"/}" why=""
+    [[ -z "${4:-}" ]] || why=" (protects: $4)"
+    echo "FAIL $1: '$3' not found in $where$why"
+    fail=1
+  fi
+}
+
+echo "== builder (clipboard: assets/clipboard.js)"
+has "Vue setup proxy (Builder injected into node components)" "$js" "_setupProxy" "node lookup under the pointer"
+has "builder node class" "$js" "yo-builder-element" "node lookup, silent degrade"
+# shellcheck disable=SC2016 # literal $events
+has "event bus on every Vue instance" "$js" 'prototype.$events' "Clipboard tab registration"
+has "add-element modal extension point" "$js" '"elementsModalTabs"' "Clipboard tab"
+has "modal tabs resolve with a node" "$js" 'emit("resolve"' "Clipboard tab insert"
+has "uikit notify export" "$js" "notify:" "clipboard messages"
+
+echo "== routes (e2e and panel)"
+has "library add/remove routes" "$pkg/builder/bootstrap.php" "'/builder/library'"
+has "page save route" "$pkg/builder-$cms/bootstrap.php" "'/page'"
+
+echo "== save paths (history capture, conflict guard)"
+has "config.save filter in the customizer save" "$pkg/theme-$cms/src/CustomizerController.php" "config.save|filter" "guard at +100, capture"
+if [[ "$cms" == wordpress ]]; then
+  has "Storage written at shutdown" "$pkg/platform-wordpress/src/Storage.php" "add_action('shutdown'" "pre_update_option_yootheme capture"
+  has "config stored as theme_mod" "$pkg/theme-wordpress/src/CustomizerController.php" "set_theme_mod('config'" "pre_set_theme_mod_config capture"
+  has "page saved with wp_update_post" "$pkg/builder-wordpress/src/PageController.php" "wp_update_post(" "post_updated capture"
+else
+  has "Storage written at onAfterRespond" "$pkg/platform-joomla/src/Storage.php" "'onAfterRespond'" "Storage capture at HIGH"
+  has "config stored in template style params" "$pkg/theme-joomla/src/CustomizerController.php" "#__template_styles" "config capture at -1000"
+  has "article saved through ArticleModel" "$pkg/builder-joomla/src/PageController.php" "->save(" "onContentBeforeSave/AfterSave capture"
+  # The console boots YOOtheme with the same package glob as template_bootstrap.php. Both files
+  # build it from concatenated string pieces, so compare with quotes, dots and spaces removed.
+  glob() { tr -d " \n\t'\"." < "$1" | grep -oE 'packages/\{platform-joomla.*configphp\}' | head -1 || true; }
+  theirs="$(glob "$theme/template_bootstrap.php")"
+  ours="$(glob "$root/build/joomla/src/Extension/LayoutSync.php")"
+  if [[ -n "$theirs" && "$theirs" == "$ours" ]]; then
+    echo "PASS console boot package glob matches template_bootstrap.php"
+  else
+    echo "FAIL console boot package glob: YOOtheme [${theirs:-none}] vs Layout Sync [${ours:-none}] (build/joomla/src/Extension/LayoutSync.php)"
+    fail=1
+  fi
+fi
+
+exit "$fail"

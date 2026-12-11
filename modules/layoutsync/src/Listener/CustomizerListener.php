@@ -6,6 +6,7 @@ namespace LayoutSync\Listener;
 
 use LayoutSync\ConflictGuard;
 use LayoutSync\Platform;
+use LayoutSync\Settings;
 use YOOtheme\Config;
 
 /**
@@ -21,6 +22,9 @@ final class CustomizerListener
 
     public function handle(): void
     {
+        if (!Settings::load($this->platform)->guard) {
+            return;
+        }
         $this->config->set(
             '~theme.' . ConflictGuard::TOKEN_KEY,
             ConflictGuard::token(ConflictGuard::hash($this->platform->storedConfigRaw())),

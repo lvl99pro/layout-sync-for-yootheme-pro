@@ -5,6 +5,7 @@
     <description>Version history, restore and a concurrent-save guard for YOOtheme Pro settings, templates, library and article layouts. Not affiliated with YOOtheme GmbH.</description>
     <creationDate>{{DATE}}</creationDate>
     <license>GPL-2.0-or-later</license>
+    <scriptfile>script.php</scriptfile>
     <namespace path="src">Joomla\Plugin\System\LayoutSync</namespace>
     <install>
         <sql>
@@ -16,6 +17,27 @@
             <schemapath type="mysql">sql/updates/mysql</schemapath>
         </schemas>
     </update>
+    <!-- Same names as the History panel's settings (LayoutSync\Settings); values are clamped there. -->
+    <config>
+        <fields name="params">
+            <fieldset name="basic">
+                <field name="keep" type="number" label="Keep at least this many versions per item" default="50" min="5" max="1000" filter="integer"/>
+                <field name="days" type="number" label="...and every version of the last N days" default="90" min="1" max="3650" filter="integer"/>
+                <field name="clipboard" type="radio" label="Copy and paste between pages and sites" default="1" layout="joomla.form.field.radio.switcher">
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
+                <field name="guard" type="radio" label="Refuse saves from a customizer tab with outdated settings" default="1" layout="joomla.form.field.radio.switcher">
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
+                <field name="delete_on_uninstall" type="radio" label="Delete the history when the plugin is uninstalled" default="0" layout="joomla.form.field.radio.switcher">
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
+            </fieldset>
+        </fields>
+    </config>
     <!-- No uninstall SQL on purpose: the history may be the only copy of a deleted item. -->
     <files>
         <folder plugin="layoutsync">services</folder>

@@ -92,8 +92,11 @@ namespace Joomla\Event {
 
     final class Priority
     {
-        public const HIGH = 100;
+        public const MAX = 3;
+        public const HIGH = 2;
         public const NORMAL = 0;
+        public const LOW = -2;
+        public const MIN = -3;
     }
 
     interface EventInterface
@@ -267,5 +270,18 @@ namespace Joomla\CMS\Uri {
     class Uri
     {
         public static function root(bool $pathonly = false, ?string $path = null): string {}
+    }
+}
+
+namespace Joomla\CMS\Installer {
+    class InstallerAdapter {}
+
+    interface InstallerScriptInterface
+    {
+        public function install(InstallerAdapter $adapter): bool;
+        public function update(InstallerAdapter $adapter): bool;
+        public function uninstall(InstallerAdapter $adapter): bool;
+        public function preflight(string $type, InstallerAdapter $adapter): bool;
+        public function postflight(string $type, InstallerAdapter $adapter): bool;
     }
 }

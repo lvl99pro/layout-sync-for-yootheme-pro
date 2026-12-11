@@ -142,6 +142,6 @@ final class Cli
      */
     public function prune(): void
     {
-        \WP_CLI::success('Pruned ' . Retention::prune($this->store, time()) . ' event(s).');
+        \WP_CLI::success('Pruned ' . Retention::run($this->store, $this->platform, time()) . ' event(s).');
     }
 }

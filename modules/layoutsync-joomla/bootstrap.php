@@ -15,6 +15,7 @@ return [
         Platform::class => JoomlaPlatform::class,
         JoomlaPlatform::class => JoomlaPlatform::class,
         Recorder::class => Recorder::class,
+        Maintenance::class => Maintenance::class,
     ],
 
     'events' => [

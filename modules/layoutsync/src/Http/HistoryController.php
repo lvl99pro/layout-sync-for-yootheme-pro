@@ -8,6 +8,7 @@ use LayoutSync\Event;
 use LayoutSync\Kind;
 use LayoutSync\Platform;
 use LayoutSync\Restorer;
+use LayoutSync\Settings;
 use LayoutSync\Store;
 use YOOtheme\Http\Request;
 use YOOtheme\Http\Response;
@@ -127,6 +128,34 @@ final class HistoryController
         $store->label((int) $event->id, $label);
 
         return $response->withJson(['label' => $label]);
+    }
+
+    public static function settings(Request $request, Response $response, Platform $platform): Response
+    {
+        if (!$platform->canView()) {
+            return self::error($response, 403, 'Insufficient User Rights.');
+        }
+
+        return $response->withJson(Settings::load($platform)->toArray());
+    }
+
+    /** Saves the posted settings; missing keys keep their current value, all values are clamped. */
+    public static function saveSettings(Request $request, Response $response, Platform $platform): Response
+    {
+        if (!$platform->canView()) {
+            return self::error($response, 403, 'Insufficient User Rights.');
+        }
+
+        $posted = $request->getParam('settings');
+        $posted = is_object($posted) ? get_object_vars($posted) : $posted;
+        if (!is_array($posted)) {
+            return self::error($response, 400, 'Invalid settings.');
+        }
+
+        $settings = Settings::fromArray(array_merge(Settings::load($platform)->toArray(), $posted));
+        $platform->storeSettings($settings->toArray());
+
+        return $response->withJson($settings->toArray());
     }
 
     /**

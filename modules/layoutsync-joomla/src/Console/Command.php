@@ -152,7 +152,7 @@ final class Command extends AbstractCommand
 
     private function prune(SymfonyStyle $io): int
     {
-        $io->success('Pruned ' . Retention::prune(app(Store::class), time()) . ' event(s).');
+        $io->success('Pruned ' . Retention::run(app(Store::class), app(\LayoutSync\Platform::class), time()) . ' event(s).');
 
         return 0;
     }

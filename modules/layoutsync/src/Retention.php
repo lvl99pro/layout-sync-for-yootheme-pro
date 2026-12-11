@@ -31,6 +31,14 @@ final class Retention
     }
 
     /** Applies the policy to every item, then drops unreferenced blobs. Returns events deleted. */
+    /** Applies the policy from the settings. */
+    public static function run(Store $store, Platform $platform, int $now): int
+    {
+        $settings = Settings::load($platform);
+
+        return self::prune($store, $now, $settings->keep, $settings->days);
+    }
+
     public static function prune(Store $store, int $now, int $keep = self::KEEP, int $days = self::DAYS): int
     {
         $deleted = 0;

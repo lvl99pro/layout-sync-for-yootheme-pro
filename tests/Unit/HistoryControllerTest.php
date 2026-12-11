@@ -25,6 +25,8 @@ beforeEach(function () {
         'preview' => C::preview(new Request($params), new Response(), $this->restorer, $this->store, $this->platform),
         'restore' => C::restore(new Request($params), new Response(), $this->restorer, $this->store, $this->platform),
         'label' => C::label(new Request($params), new Response(), $this->store, $this->platform),
+        'settings' => C::settings(new Request($params), new Response(), $this->platform),
+        'saveSettings' => C::saveSettings(new Request($params), new Response(), $this->platform),
     };
 });
 
@@ -115,4 +117,30 @@ it('keeps only well-formed element titles for the diff labels', function () {
     $changes = ($this->call)('preview', ['id' => $first->id, 'titles' => ['headline' => 'Heading', '<script>' => 'x', 'n' => 5]])->data['changes'];
 
     expect($changes[0]['label'])->toContain('Heading 1');
+});
+
+it('reads defaults, saves clamped settings, and keeps keys that were not posted', function () {
+    expect(($this->call)('settings', [])->data)->toBe(['keep' => 50, 'days' => 90, 'clipboard' => true, 'guard' => true, 'delete_on_uninstall' => false]);
+
+    $saved = ($this->call)('saveSettings', ['settings' => ['keep' => '99999', 'days' => '-3', 'clipboard' => false, 'evil' => 'x']])->data;
+    expect($saved)->toBe(['keep' => 1000, 'days' => 1, 'clipboard' => false, 'guard' => true, 'delete_on_uninstall' => false])
+        ->and($this->platform->settings)->not->toHaveKey('evil');
+
+    $again = ($this->call)('saveSettings', ['settings' => ['guard' => 'false']])->data;
+    expect($again['clipboard'])->toBeFalse()->and($again['guard'])->toBeFalse()->and($again['keep'])->toBe(1000);
+
+    expect(($this->call)('saveSettings', ['settings' => 'x'])->status)->toBe(400);
+    $this->platform->view = false;
+    expect(($this->call)('saveSettings', ['settings' => ['keep' => 5]])->status)->toBe(403);
+});
+
+it('prunes with the stored retention settings', function () {
+    $this->history->setClock(fn() => 1_000);
+    foreach (range(1, 8) as $v) {
+        $this->site->write(Kind::Library, 'l1', ['name' => 'Hero', 'v' => $v]);
+    }
+    $this->platform->settings = ['keep' => 5, 'days' => 1];
+
+    expect(LayoutSync\Retention::run($this->store, $this->platform, 1_000 + 2 * 86400))->toBe(3)
+        ->and($this->store->query(Kind::Library, 'l1'))->toHaveCount(5);
 });

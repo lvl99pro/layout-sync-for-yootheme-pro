@@ -84,6 +84,9 @@ if (!registry || typeof yoo().http !== 'function') {
             expanded: {},
             filter: { kind: '', author: '', period: '', item: '', itemName: '' },
             authors: {},
+            settings: null,
+            settingsOpen: false,
+            settingsNote: '',
         }),
 
         mounted() {
@@ -236,6 +239,67 @@ if (!registry || typeof yoo().http !== 'function') {
                     .catch((err) => (this.error = errorMessage(err)));
             },
 
+            // ---- settings ----
+
+            toggleSettings() {
+                this.settingsOpen = !this.settingsOpen;
+                this.settingsNote = '';
+                if (this.settingsOpen && !this.settings) {
+                    yoo()
+                        .http('layout-sync/settings')
+                        .post({})
+                        .json((settings) => (this.settings = settings))
+                        .catch((e) => (this.error = errorMessage(e)));
+                }
+            },
+
+            saveSettings() {
+                yoo()
+                    .http('layout-sync/settings/save')
+                    .post({ settings: this.settings })
+                    .json((settings) => {
+                        this.settings = settings;
+                        this.settingsNote = this.$t('Saved. Clipboard and conflict guard changes apply after a reload.');
+                    })
+                    .catch((e) => (this.settingsNote = errorMessage(e)));
+            },
+
+            renderSettings(h) {
+                const s = this.settings;
+                if (!s) return h('div', { attrs: { 'uk-spinner': 'ratio: 0.5' } });
+
+                const number = (key, label, min, max) =>
+                    h('div', { class: 'uk-margin-small' }, [
+                        h('label', { class: 'uk-form-label' }, this.$t(label)),
+                        h('input', {
+                            class: 'uk-input uk-form-small',
+                            attrs: { type: 'number', min, max, 'data-setting': key },
+                            domProps: { value: s[key] },
+                            on: { input: (ev) => (s[key] = Number(ev.target.value)) },
+                        }),
+                    ]);
+                const check = (key, label) =>
+                    h('label', { class: 'uk-display-block uk-margin-small' }, [
+                        h('input', {
+                            class: 'uk-checkbox uk-margin-small-right',
+                            attrs: { type: 'checkbox', 'data-setting': key },
+                            domProps: { checked: s[key] },
+                            on: { change: (ev) => (s[key] = ev.target.checked) },
+                        }),
+                        this.$t(label),
+                    ]);
+
+                return h('div', { class: 'uk-margin-small', attrs: { 'data-layout-sync-settings': '' } }, [
+                    number('keep', 'Keep at least this many versions per item', 5, 1000),
+                    number('days', '…and every version of the last N days', 1, 3650),
+                    check('clipboard', 'Copy and paste between pages and sites (Ctrl/Cmd+C/V)'),
+                    check('guard', 'Refuse saves from a customizer tab with outdated settings'),
+                    check('delete_on_uninstall', 'Delete the history when the plugin is uninstalled'),
+                    h('button', { class: 'uk-button uk-button-default uk-button-small', attrs: { type: 'button', 'data-settings-save': '' }, on: { click: () => this.saveSettings() } }, this.$t('Save settings')),
+                    this.settingsNote ? h('p', { class: 'uk-text-meta uk-margin-small', attrs: { 'data-settings-note': '' } }, this.settingsNote) : null,
+                ]);
+            },
+
             // ---- render helpers ----
 
             renderFilters(h) {
@@ -353,6 +417,12 @@ if (!registry || typeof yoo().http !== 'function') {
             } else if (this.more) {
                 children.push(h('button', { class: 'uk-button uk-button-default uk-button-small uk-width-1-1', attrs: { type: 'button', 'data-load-more': '' }, on: { click: () => this.loadHistory(true) } }, this.$t('Load older')));
             }
+
+            children.push(
+                h('hr'),
+                h('a', { attrs: { href: '#', 'aria-expanded': String(this.settingsOpen), 'data-settings-toggle': '' }, on: { click: (ev) => (ev.preventDefault(), this.toggleSettings()) } }, this.$t('Layout Sync settings')),
+                this.settingsOpen ? this.renderSettings(h) : null,
+            );
 
             return h('div', children);
         },

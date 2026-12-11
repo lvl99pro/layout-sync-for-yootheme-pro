@@ -10,7 +10,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PB="$(cd "$HERE/../../../page-builder" && pwd)"
 PW="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
-S=lse2e-clip
+BROWSER="${BROWSER:-chrome}"   # chrome or firefox
+S="lse2e-clip-$BROWSER"
 PASS="${ADMIN_PASSWORD:-yootheme-local-123}"
 WP=http://localhost:8080
 JM=http://localhost:8090
@@ -72,7 +73,7 @@ docker cp "$HERE/joomla-fixture.php" yootheme-lab-joomla-1:/tmp/lse2e-fixture.ph
 JID=$(docker exec yootheme-lab-joomla-1 php /tmp/lse2e-fixture.php | awk '{print $2}')
 
 echo "== login (one browser, both sites)"
-"$PW" -s="$S" open --headed "$WP/wp-login.php" >/dev/null 2>&1 || true
+"$PW" -s="$S" open --headed --browser="$BROWSER" "$WP/wp-login.php" >/dev/null 2>&1 || true
 pw goto "$WP/wp-login.php"
 pw fill '#user_login' admin; pw fill '#user_pass' "$PASS"; pw click '#wp-submit'; sleep 2
 pw goto "$JM/administrator/"

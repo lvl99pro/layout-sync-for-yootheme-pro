@@ -18,6 +18,8 @@ return [
         ['post', '/layout-sync/preview', [Http\HistoryController::class, 'preview']],
         ['post', '/layout-sync/restore', [Http\HistoryController::class, 'restore']],
         ['post', '/layout-sync/label', [Http\HistoryController::class, 'label']],
+        ['post', '/layout-sync/settings', [Http\HistoryController::class, 'settings']],
+        ['post', '/layout-sync/settings/save', [Http\HistoryController::class, 'saveSettings']],
     ],
 
     'events' => [

@@ -39,6 +39,19 @@ final class MemoryPlatform implements Platform
         return $this->names[$id] ?? '';
     }
 
+    /** @var array<mixed> */
+    public array $settings = [];
+
+    public function loadSettings(): array
+    {
+        return $this->settings;
+    }
+
+    public function storeSettings(array $settings): void
+    {
+        $this->settings = $settings;
+    }
+
     public function siteRoot(): string
     {
         return 'https://example.test/';

@@ -13,6 +13,9 @@ final class WordpressPlatform implements Platform
     /** Option: who stored the theme config last {tab, hash, author, time}. */
     public const LAST_WRITER = 'layoutsync_last_config_save';
 
+    /** Option: the plugin settings (never in the theme config). */
+    public const SETTINGS = 'layoutsync_settings';
+
     public function storedConfigRaw(): string
     {
         $raw = get_theme_mod('config', '');
@@ -45,6 +48,18 @@ final class WordpressPlatform implements Platform
         $user = $id > 0 ? get_userdata($id) : false;
 
         return $user ? (string) $user->display_name : '';
+    }
+
+    public function loadSettings(): array
+    {
+        $raw = get_option(self::SETTINGS, []);
+
+        return is_array($raw) ? $raw : [];
+    }
+
+    public function storeSettings(array $settings): void
+    {
+        update_option(self::SETTINGS, $settings, false);
     }
 
     public function siteRoot(): string

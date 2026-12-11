@@ -14,6 +14,7 @@ use Joomla\Event\EventInterface;
 use Joomla\Event\Priority;
 use Joomla\Event\SubscriberInterface;
 use LayoutSync\Joomla\Console\Command;
+use LayoutSync\Joomla\Maintenance;
 use LayoutSync\Joomla\Recorder;
 use LayoutSync\Log;
 use YOOtheme\Application;
@@ -33,12 +34,27 @@ final class LayoutSync extends CMSPlugin implements SubscriberInterface
             'onContentBeforeSave' => 'onContentBeforeSave',
             'onContentAfterSave' => 'onContentAfterSave',
             ApplicationEvents::BEFORE_EXECUTE => 'registerCommands',
+            // After the response is sent, so the daily retention never slows a page down.
+            'onAfterRespond' => ['onAfterRespond', Priority::MIN],
         ];
     }
 
     public function onAfterInitialise(): void
     {
         self::boot();
+    }
+
+    public function onAfterRespond(): void
+    {
+        if (!self::$booted) {
+            return;
+        }
+
+        try {
+            app(Maintenance::class)->maybePrune(time());
+        } catch (\Throwable $e) {
+            Log::write('ERROR', 'prune_failed', ['error' => $e->getMessage()]);
+        }
     }
 
     public function onContentBeforeSave(EventInterface $event): void

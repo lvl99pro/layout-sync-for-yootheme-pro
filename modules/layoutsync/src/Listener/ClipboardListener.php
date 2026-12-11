@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LayoutSync\Listener;
 
 use LayoutSync\Platform;
+use LayoutSync\Settings;
 use YOOtheme\Config;
 use YOOtheme\Metadata;
 use YOOtheme\Path;
@@ -24,6 +25,9 @@ final class ClipboardListener
 
     public function handle(): void
     {
+        if (!Settings::load($this->platform)->clipboard) {
+            return;
+        }
         $this->config->set('customizer.layoutSyncClipboard', [
             'version' => (string) $this->config->get('theme.version'),
             'root' => $this->platform->siteRoot(),

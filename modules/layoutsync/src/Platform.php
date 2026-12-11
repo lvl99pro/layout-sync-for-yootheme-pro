@@ -20,6 +20,12 @@ interface Platform
     /** The site's public root URL with a trailing slash, for absolute media URLs in the clipboard. */
     public function siteRoot(): string;
 
+    /** @return array<mixed> the stored settings, raw (Settings validates them) */
+    public function loadSettings(): array;
+
+    /** @param array{keep: int, days: int, clipboard: bool, guard: bool, delete_on_uninstall: bool} $settings */
+    public function storeSettings(array $settings): void;
+
     /** May the current user see the history? The same right as saving the theme settings. */
     public function canView(): bool;
 

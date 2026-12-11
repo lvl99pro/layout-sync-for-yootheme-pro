@@ -70,6 +70,17 @@ final class JoomlaPlatform implements Platform
         return (string) ($user->name ?: $user->username);
     }
 
+    public function loadSettings(): array
+    {
+        return Db::pluginParams();
+    }
+
+    public function storeSettings(array $settings): void
+    {
+        // Same names as the manifest's <config> fields, so the plugin manager shows them too.
+        Db::setPluginParams(array_merge(Db::pluginParams(), array_map(static fn($v) => is_bool($v) ? (int) $v : $v, $settings)));
+    }
+
     public function siteRoot(): string
     {
         return rtrim(Uri::root(), '/') . '/';

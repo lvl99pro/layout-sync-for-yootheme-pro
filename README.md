@@ -5,8 +5,8 @@ library items and page layouts. Open source (GPL-2.0-or-later). Not affiliated w
 
 - **Spec:** [`../docs/specs/layout-sync.md`](../docs/specs/layout-sync.md)
 - **Spikes:** [`../page-builder/poc/layout-sync/`](../page-builder/poc/layout-sync/README.md)
-- **Status:** M0 (core + WordPress), M1 (Joomla) and M2 (History panel + clipboard) done
-  2026-12-11. M3 is the retention scheduler on Joomla, settings, the release audit and publishing.
+- **Status:** M0 (core + WordPress), M1 (Joomla), M2 (History panel + clipboard) and M3
+  (settings, Joomla daily pruning, uninstall, release audit) done 2026-12-11. Not published.
 
 ## What it does
 
@@ -56,6 +56,26 @@ php cli/joomla.php layoutsync:label <event> "Before the redesign"
 php cli/joomla.php layoutsync:prune
 ```
 
+## Settings
+
+Customizer → Settings → History → **Layout Sync settings** (same right as viewing the history;
+on Joomla also in the plugin manager):
+
+| Setting | Default | Notes |
+|---|---|---|
+| Keep per item | 50 | 5–1000; named versions are never pruned |
+| Keep days | 90 | 1–3650; events newer than this are kept even past the count |
+| Clipboard | on | off removes the gestures and the Clipboard tab (after a reload) |
+| Conflict guard | on | off for single-editor sites that dislike reloads (after a reload) |
+| Delete history on uninstall | off | otherwise the tables stay for a reinstall |
+
+Stored in the plugin's own option `layoutsync_settings` (WordPress) or the plugin params (Joomla),
+never in the theme config they protect. Out-of-range values are clamped by the server.
+
+Pruning runs once a day: WP-Cron on WordPress; on Joomla at the end of the first request after
+24 hours (`onAfterRespond`, lowest priority, after the response is sent), so no task scheduler
+setup is needed. The CLI `prune` uses the same settings.
+
 The Joomla console cannot restore **article layouts**: YOOtheme renders the article HTML with
 services that need a web application. It refuses and says so; use the History panel.
 
@@ -83,7 +103,17 @@ or Joomla aborts the upgrade halfway.
 
 A failure while recording is logged as JSON on the PHP error log
 (`{"plugin":"layoutsync","level":"ERROR","event":"record_failed",…}`) and never blocks the save.
-History is kept on uninstall unless `LAYOUTSYNC_DELETE_HISTORY_ON_UNINSTALL` is `true`.
+History is kept on uninstall unless the "Delete history on uninstall" setting is on (or, on
+WordPress, `LAYOUTSYNC_DELETE_HISTORY_ON_UNINSTALL` is `true`). The settings themselves are always
+removed on uninstall.
+
+## Release audit
+
+Layout Sync relies on YOOtheme internals that are not a public API (the builder's Vue components
+and event bus, the save hooks, the Joomla package list the console boots). Before saying a new
+YOOtheme version is supported, run `bin/audit <zip or unpacked theme>`: it greps YOOtheme's own
+files for each marker and exits 1 naming what changed and which feature to re-check. It runs no
+YOOtheme code. YOOtheme 5.0.56: all 12 (WordPress) / 13 (Joomla) markers pass.
 
 ## Layout
 
@@ -92,9 +122,11 @@ modules/layoutsync/            core, plain PHP 8.1 (no WordPress): Diff, Items, 
                                ConflictGuard, WipeGuard, Retention, Restorer, YOOtheme listeners,
                                Http/HistoryController (panel routes), assets/panel.js, clipboard.js
 modules/layoutsync-wordpress/  Schema, WpdbStore, WordpressTarget, Recorder, Cli, Maintenance
-modules/layoutsync-joomla/     Db, JoomlaStore, JoomlaTarget, JoomlaPlatform, Recorder, Console
+modules/layoutsync-joomla/     Db, JoomlaStore, JoomlaTarget, JoomlaPlatform, Recorder, Console,
+                               Maintenance (daily prune)
 build/wordpress/               plugin entry file, uninstall
-build/joomla/                  manifest, service provider, plugin class, SQL
+build/joomla/                  manifest, service provider, plugin class, install script, SQL
+bin/build.sh, bin/audit        packages; release audit of a YOOtheme version
 tests/Unit/                    Pest (core only)
 tests/e2e/                     sandbox suites (WP-CLI, browser)
 ```
@@ -102,30 +134,35 @@ tests/e2e/                     sandbox suites (WP-CLI, browser)
 ## Checks (all local)
 
 ```
-composer check                     # Pint, PHPStan level 8, Pest (41 tests)
+composer check                     # Pint, PHPStan level 8, Pest (46 tests)
+bin/audit yootheme_wp_5.0.56.zip   # does this YOOtheme still have what Layout Sync relies on?
 bin/build.sh all 0.1.0-dev         # dist/layoutsync-{wordpress,joomla}-0.1.0-dev.zip
 tests/e2e/wp-cli.sh                # 22 checks on the sandbox (:8080)
 tests/e2e/joomla.sh                # 22 checks on the sandbox (:8090), YOOtheme routes + console (headed)
 tests/e2e/ui-conflict.sh           # 11 checks, real customizer, two users (headed)
 PLATFORM=joomla tests/e2e/ui-conflict.sh
-tests/e2e/ui-panel.sh              # 20 checks, History panel (headed); PLATFORM=joomla too
+tests/e2e/ui-panel.sh              # 29 checks, History panel + settings (headed); PLATFORM=joomla too
 tests/e2e/ui-clipboard.sh          # 26 checks, copy on WP, paste on WP and Joomla (headed)
+BROWSER=firefox tests/e2e/ui-panel.sh   # UI suites default to Chrome; needs Playwright's Firefox
 opengrep scan --config p/php --config p/secrets --config p/xss --config p/owasp-top-ten \
   --exclude vendor --exclude dist modules build tests bin
 ```
 
 Results on 2026-12-11 (YOOtheme 5.0.56, WordPress 7.1.5, Joomla 6.2.2, PHP 8.4):
 
-- `composer check`: green.
+- `composer check`: green (46 tests).
+- `bin/audit` on the 5.0.56 zips: all markers pass (WordPress 12, Joomla 13).
 - e2e WordPress: `wp-cli.sh` 22/22, `ui-conflict.sh` 11/11 (M0's note said 15, a miscount),
-  `ui-panel.sh` 20/20.
-- e2e Joomla: `joomla.sh` 22/22, `ui-conflict.sh` 11/11, `ui-panel.sh` 20/20.
+  `ui-panel.sh` 29/29.
+- e2e Joomla: `joomla.sh` 22/22, `ui-conflict.sh` 11/11, `ui-panel.sh` 29/29.
 - `ui-clipboard.sh` (both sites): 26/26.
-- opengrep: 0 findings, 0 errors, 65 files (PHP, JS, shell).
+- opengrep: 0 findings, 0 errors, 70 files (PHP, JS, shell).
 - gitleaks: no hits outside `vendor/` (known false positives in `phpstan.phar`).
 
 **e2e notes.** The sandbox is shared, so the suites touch only their own items. While the suites
-ran, other sessions saved the theme config. Layout Sync recorded those saves; `wp-cli.sh` uses
+ran, other sessions saved the theme config (M3: the first run of `wp-cli.sh` and both
+`ui-conflict.sh` failed while two other sessions saved every few seconds, the guard refusing
+their stale tabs as designed; re-run in a quiet window, all green). Layout Sync recorded those saves; `wp-cli.sh` uses
 that history to tell foreign changes from its own, and `ui-conflict.sh` retries U6 only when the
 history shows a save newer than its reload.
 
@@ -133,8 +170,10 @@ history shows a save newer than its reload.
 - the 409 message shows the time in UTC, not in the site's timezone;
 - restoring a page writes the layout only, so page metadata is untouched;
 - Joomla config writes that bypass the customizer;
-- Joomla scheduled pruning (M3; `layoutsync:prune` works now);
-- settings (clipboard and guard on/off, retention) are M3; the clipboard is on by default;
+- clipboard from Joomla to WordPress (WP → WP and WP → Joomla are tested), a render check of
+  the pasted page on the front end, and Firefox: the UI suites take `BROWSER=firefox`, but the
+  Playwright Firefox build that playwright-cli pins is not installed here, so they ran on Chrome only;
+- uninstall with "delete history" is checked by PHPStan only, not run on the sandbox (it is shared);
 - the panel's strings are English only (they go through YOOtheme's `$t`, but no translations yet);
 - pasting a section or row through the "add element" modal (only elements; sections and rows
   paste with the hover gesture).

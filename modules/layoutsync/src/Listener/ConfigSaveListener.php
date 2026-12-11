@@ -8,6 +8,7 @@ use LayoutSync\ConflictGuard;
 use LayoutSync\Log;
 use LayoutSync\Platform;
 use LayoutSync\SaveContext;
+use LayoutSync\Settings;
 use YOOtheme\Http\Exception;
 
 /**
@@ -28,6 +29,11 @@ final class ConfigSaveListener
         $token = $values[ConflictGuard::TOKEN_KEY] ?? null;
         unset($values[ConflictGuard::TOKEN_KEY]);
         SaveContext::setTab(ConflictGuard::tab($token));
+
+        // Turned off in the settings (single-editor sites that dislike reloads): never refuse.
+        if (!Settings::load($this->platform)->guard) {
+            return $values;
+        }
 
         $live = ConflictGuard::hash($this->platform->storedConfigRaw());
         $last = $this->platform->lastConfigWriter();

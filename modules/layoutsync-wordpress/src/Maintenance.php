@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LayoutSync\Wordpress;
 
 use LayoutSync\Log;
+use LayoutSync\Platform;
 use LayoutSync\Retention;
 use LayoutSync\Store;
 
@@ -13,7 +14,10 @@ final class Maintenance
 {
     public const CRON = 'layoutsync_prune';
 
-    public function __construct(private readonly Store $store) {}
+    public function __construct(
+        private readonly Store $store,
+        private readonly Platform $platform,
+    ) {}
 
     public function init(): void
     {
@@ -25,7 +29,7 @@ final class Maintenance
 
     public function prune(): void
     {
-        $deleted = Retention::prune($this->store, time());
+        $deleted = Retention::run($this->store, $this->platform, time());
         Log::write('INFO', 'pruned', ['events' => $deleted]);
     }
 }

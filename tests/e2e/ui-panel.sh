@@ -12,7 +12,8 @@ PB="$(cd "$HERE/../../../page-builder" && pwd)"
 PW="${PW:-$HOME/.claude/node_modules/.bin/playwright-cli}"
 PLATFORM="${PLATFORM:-wordpress}"
 PASS="${ADMIN_PASSWORD:-yootheme-local-123}"
-S="lse2e-panel-$PLATFORM"
+BROWSER="${BROWSER:-chrome}"   # chrome or firefox
+S="lse2e-panel-$PLATFORM-$BROWSER"
 ITEM=lse2e-panel
 fail=0
 
@@ -39,13 +40,25 @@ sql() { docker exec yootheme-lab-joomla-db-1 mariadb -uapp -papp-local joomla -N
 
 # History as CSV (id,when,kind,item,name,action,author,label), newest first.
 history() {
-  if [[ "$PLATFORM" == joomla ]]; then joomla layoutsync:list --item="$1" --limit=10 --format=csv; else wp layoutsync list --item="$1" --limit=10 --format=csv; fi
+  if [[ "$PLATFORM" == joomla ]]; then joomla layoutsync:list --item="$1" --limit="${2:-10}" --format=csv; else wp layoutsync list --item="$1" --limit="${2:-10}" --format=csv; fi
 }
 lib_name() {
   if [[ "$PLATFORM" == joomla ]]; then
     sql "SELECT JSON_EXTRACT(custom_data, '\$.library.\"$ITEM\".name') FROM joom_extensions WHERE element = 'yootheme' AND folder = 'system'"
   else
     wp eval 'echo json_encode(json_decode(get_option("yootheme"), true)["library"]["lse2e-panel"]["name"] ?? null), "\n";'
+  fi
+}
+# Stored Layout Sync settings as JSON ('' when never saved).
+settings_raw() {
+  if [[ "$PLATFORM" == joomla ]]; then sql "SELECT params FROM joom_extensions WHERE element = 'layoutsync' AND folder = 'system'"; else wp option get layoutsync_settings --format=json || true; fi
+}
+# shellcheck disable=SC2329  # invoked by the EXIT trap
+settings_put() {   # restores the raw value captured before the run
+  if [[ "$PLATFORM" == joomla ]]; then
+    sql "UPDATE joom_extensions SET params = '${1//\'/\'\'}' WHERE element = 'layoutsync' AND folder = 'system'"
+  elif [[ -z "$1" ]]; then wp option delete layoutsync_settings >/dev/null || true
+  else ENVS=(-e "LS_RAW=$1"); wp eval 'update_option("layoutsync_settings", json_decode(getenv("LS_RAW"), true), false);' >/dev/null; ENVS=()
   fi
 }
 page_body() {
@@ -79,6 +92,7 @@ row() { echo "[...document.querySelectorAll('[data-event]')].find(r => r.dataset
 
 # shellcheck disable=SC2329  # invoked by the EXIT trap
 cleanup() {
+  [[ -z "${SETTINGS_BEFORE+x}" ]] || settings_put "$SETTINGS_BEFORE"
   [[ "$(lib_name)" =~ ^(null|NULL)?$ ]] || lib ".query({id: '$ITEM'}).delete()" >/dev/null
   if [[ "$PLATFORM" == joomla ]]; then
     docker exec yootheme-lab-joomla-1 sh -c 'php /tmp/lse2e-fixture.php delete; rm -f /tmp/lse2e-fixture.php' >/dev/null 2>&1 || true
@@ -90,8 +104,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+SETTINGS_BEFORE="$(settings_raw)"
 echo "== login and fixtures ($PLATFORM)"
-"$PW" -s="$S" open --headed "$LOGIN" >/dev/null 2>&1 || true
+"$PW" -s="$S" open --headed --browser="$BROWSER" "$LOGIN" >/dev/null 2>&1 || true
 pw goto "$LOGIN"
 if [[ "$PLATFORM" == joomla ]]; then
   pw fill '#mod-login-username' admin; pw fill '#mod-login-password' "$PASS"; pw click '#btn-login-submit'
@@ -130,7 +145,8 @@ js '() => { const s = document.querySelector("[data-filter=kind]"); s.value = "l
 check "X2 kind=library only" "$(js '() => [...new Set([...document.querySelectorAll("[data-event] a.uk-link-reset")].map(a => a.textContent.split(":")[0]))].join(",")')" "Library"
 filter_item "E2E Panel v2"
 check "X2 only this item" "$(js '() => document.querySelector("[data-filter-clear]")?.parentElement.innerText ?? ""')" "Only: Library: E2E Panel v2"
-check "X2 three events" "$(js '() => String(document.querySelectorAll("[data-event]").length)')" "3"
+# History persists across runs, so compare with the CLI count for the same item.
+check "X2 every event of the item" "$(js '() => String(document.querySelectorAll("[data-event]").length)')" "$(history "$ITEM" 100 | tail -n +2 | grep -c ,)"
 
 echo "== X3 name a version (UIkit prompt)"
 click "$(row "$ADDED")?.querySelector('[data-name-version]')" >/dev/null; sleep 1
@@ -164,5 +180,34 @@ check "X5 no duplicate event from the save hook" "$(history "$PAGE" | sed -n 3p)
 echo "== X6 the Reload button reloads the customizer"
 click 'document.querySelector("[data-reload]")' >/dev/null; sleep 8
 check "X6 customizer back" "$(js '() => String(typeof window.yootheme?.http)')" "function"
+
+echo "== X7 settings: save from the panel, clipboard and guard off after a reload, back on"
+set_setting() {   # key value: types into the panel form like a user
+  js "() => { const i = document.querySelector('[data-setting=$1]'); if (i.type === 'checkbox') { i.checked = $2; i.dispatchEvent(new Event('change')); } else { i.value = '$2'; i.dispatchEvent(new Event('input')); } return 1 }" >/dev/null
+}
+open_settings() {
+  open_panel
+  click 'document.querySelector("[data-settings-toggle]")' >/dev/null
+  for _ in $(seq 1 10); do [[ -n "$(js '() => document.querySelector("[data-setting=keep]") ? "y" : ""')" ]] && break; sleep 1; done
+}
+on_page() { js '() => JSON.stringify({clipboard: !!window.yootheme?.customizer?.layoutSyncClipboard, guard: JSON.stringify(window.yootheme?.customizer ?? {}).includes("\"layout_sync\"")})'; }
+check "X7 defaults active" "$(on_page)" '{"clipboard":true,"guard":true}'
+open_settings
+check "X7 form shows defaults" "$(js '() => ["keep","days","clipboard","guard","delete_on_uninstall"].map(k => { const i = document.querySelector(`[data-setting=${k}]`); return i.type === "checkbox" ? i.checked : i.value }).join(",")')" "50,90,true,true,false"
+set_setting keep 20; set_setting clipboard false; set_setting guard false
+click 'document.querySelector("[data-settings-save]")' >/dev/null; sleep 2
+check "X7 saved note" "$(js '() => document.querySelector("[data-settings-note]")?.textContent ?? ""')" "Saved."
+STORED="$(settings_raw | tr -d ' ')"
+check "X7 stored keep" "$STORED" '"keep":20'
+check "X7 stored clipboard off" "$STORED" '"clipboard":'
+lacks "X7 stored clipboard not true" "$STORED" '"clipboard":true'
+check "X7 out-of-range clamped by the server" "$(js "yootheme.http('layout-sync/settings/save').post({settings: {keep: 1, days: 99999}}).json(s => s.keep + ',' + s.days)")" "5,3650"
+open_settings
+check "X7 off after reload" "$(on_page)" '{"clipboard":false,"guard":false}'
+check "X7 form reloaded" "$(js '() => document.querySelector("[data-setting=guard]").checked + "," + document.querySelector("[data-setting=keep]").value')" "false,5"
+set_setting keep 50; set_setting days 90; set_setting clipboard true; set_setting guard true
+click 'document.querySelector("[data-settings-save]")' >/dev/null; sleep 2
+open_panel
+check "X7 back on after reload" "$(on_page)" '{"clipboard":true,"guard":true}'
 
 exit "$fail"
