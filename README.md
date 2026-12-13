@@ -142,7 +142,7 @@ tests/e2e/                     sandbox suites (WP-CLI, browser)
 ```
 composer check                     # Pint, PHPStan level 8, Pest (52 tests), node --test (10 JS tests)
 bin/audit yootheme_wp_5.0.56.zip   # does this YOOtheme still have what Layout Sync relies on?
-bin/build.sh all 0.1.0             # dist/layoutsync-{wordpress,joomla}-0.1.0.zip + SHA256SUMS;
+bin/build.sh all 0.2.0             # dist/layoutsync-{wordpress,joomla}-0.2.0.zip + SHA256SUMS;
                                    # reproducible: same commit, same bytes (times from the commit)
 act -j check                       # the GitHub CI job, locally (static checks, unit tests, build)
 pre-commit run --all-files         # gitleaks

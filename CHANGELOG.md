@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+Security release: update from 0.1.0. Tested with YOOtheme Pro 5.0.56, WordPress 7.1.5 and
+Joomla 6.2.2 on PHP 8.4 (browser suites on Chrome only).
+
 ### Security
 
 - **Clipboard: pasted text could run script in the customizer (XSS).** A copy shared by someone
