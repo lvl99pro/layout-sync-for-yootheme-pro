@@ -9,7 +9,7 @@
  * License URI: https://opensource.org/license/mit
  * Text Domain: layoutsync
  * Requires at least: 6.4
- * Requires PHP: 8.1
+ * Requires PHP: 8.3
  */
 
 defined('ABSPATH') || exit();

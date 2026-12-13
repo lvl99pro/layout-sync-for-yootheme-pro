@@ -119,7 +119,7 @@ YOOtheme code. YOOtheme 5.0.56: all 12 (WordPress) / 13 (Joomla) markers pass.
 ## Layout
 
 ```
-modules/layoutsync/            core, plain PHP 8.1 (no WordPress): Diff, Items, History, Store,
+modules/layoutsync/            core, plain PHP 8.3 (no WordPress): Diff, Items, History, Store,
                                ConflictGuard, WipeGuard, Retention, Restorer, YOOtheme listeners,
                                Http/HistoryController (panel routes), assets/panel.js, clipboard.js
 modules/layoutsync-wordpress/  Schema, WpdbStore, WordpressTarget, Recorder, Cli, Maintenance
