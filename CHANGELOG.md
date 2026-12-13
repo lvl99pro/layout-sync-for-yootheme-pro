@@ -6,6 +6,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **Clipboard: pasted text could run script in the customizer (XSS).** A copy shared by someone
+  else could carry HTML in a node name or in its YOOtheme version, and UIkit showed it as HTML in
+  the "Pasted" / "Copied" notifications and in the "newer YOOtheme" dialog. Every message is now
+  escaped, the version must look like a version, and the source must be an http(s) URL.
+  Affects 0.1.0; update before pasting copies from sites you do not control.
+- **Joomla: page history needs the right to edit that article.** Template rights alone let a
+  user list article titles and preview article content they cannot otherwise access. The list,
+  the preview and naming now check the same right as restoring the article (`core.edit`, or
+  `core.edit.own` for the author). WordPress pages use `edit_post`.
+- **Credentials are no longer kept in the history.** Config keys named like secrets
+  (`mailchimp_api`, `cmonitor_api`, `*_token`, `*_secret`, `*_password`…) are not versioned, and
+  the next daily prune (or `prune` from the CLI) deletes those already recorded, named versions
+  included.
+- **Settings need the right to manage the plugin:** `manage_options` on WordPress, `core.edit`
+  on `com_plugins` on Joomla (the same right as the plugin manager). Removing a version's name
+  needs it too, since that lets the version be pruned. Other users see the settings read-only.
+
+### Fixed
+
+- Restoring a page to a version that had no builder layout is refused: only the layout is in the
+  history, so the restore would have emptied the page.
+- Joomla: if the conflict guard's own table cannot be read or written, saves go through and the
+  error is logged, instead of every customizer save failing.
+- Writes back to the theme config, templates, library and pages stop with an error if the data
+  cannot be encoded, instead of writing an empty value.
+- Clipboard: a paste that fails because YOOtheme's builder changed turns the clipboard off with a
+  message, instead of failing silently on every paste. Element items paste only into their own
+  element type (`list_item` into `list`). Blocked browser storage no longer throws on every
+  pointer move.
+
 ### Changed
 
 - **Requires PHP 8.3 or newer** (was 8.1). PHP 8.1 is out of support and 8.2 ends on 2026-12-31. WordPress refuses to activate the plugin on older PHP (`Requires PHP`); on Joomla the installer now refuses to install or update it there.

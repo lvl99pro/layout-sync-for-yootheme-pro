@@ -76,12 +76,13 @@ it('defaults a restore of a deleted item to the version before the delete', func
 
 it('refuses without rights, for unknown events and for an invalid side', function () {
     $page = $this->history->record([new Change(Kind::Page, '7', 'Home', null, ['type' => 'layout'])], 1)[0];
+    $library = $this->history->record([new Change(Kind::Library, 'l1', 'Hero', null, ['name' => 'Hero'])], 1)[0];
 
     $this->platform->restorePages = false;
     expect(($this->call)('restore', ['id' => $page->id])->status)->toBe(403)
         ->and(($this->call)('restore', ['id' => 999])->status)->toBe(404)
         ->and(($this->call)('restore', ['id' => 'x'])->status)->toBe(404)
-        ->and(($this->call)('preview', ['id' => $page->id, 'side' => 'sideways'])->status)->toBe(400);
+        ->and(($this->call)('preview', ['id' => $library->id, 'side' => 'sideways'])->status)->toBe(400);
 
     $this->platform->view = false;
     expect(($this->call)('history', [])->status)->toBe(403)
@@ -120,10 +121,10 @@ it('keeps only well-formed element titles for the diff labels', function () {
 });
 
 it('reads defaults, saves clamped settings, and keeps keys that were not posted', function () {
-    expect(($this->call)('settings', [])->data)->toBe(['keep' => 50, 'days' => 90, 'clipboard' => true, 'guard' => true, 'delete_on_uninstall' => false]);
+    expect(($this->call)('settings', [])->data)->toBe(['keep' => 50, 'days' => 90, 'clipboard' => true, 'guard' => true, 'delete_on_uninstall' => false, 'can_manage' => true]);
 
     $saved = ($this->call)('saveSettings', ['settings' => ['keep' => '99999', 'days' => '-3', 'clipboard' => false, 'evil' => 'x']])->data;
-    expect($saved)->toBe(['keep' => 1000, 'days' => 1, 'clipboard' => false, 'guard' => true, 'delete_on_uninstall' => false])
+    expect($saved)->toBe(['keep' => 1000, 'days' => 1, 'clipboard' => false, 'guard' => true, 'delete_on_uninstall' => false, 'can_manage' => true])
         ->and($this->platform->settings)->not->toHaveKey('evil');
 
     $again = ($this->call)('saveSettings', ['settings' => ['guard' => 'false']])->data;
@@ -132,6 +133,37 @@ it('reads defaults, saves clamped settings, and keeps keys that were not posted'
     expect(($this->call)('saveSettings', ['settings' => 'x'])->status)->toBe(400);
     $this->platform->view = false;
     expect(($this->call)('saveSettings', ['settings' => ['keep' => 5]])->status)->toBe(403);
+});
+
+it('hides page events from users who cannot edit that page', function () {
+    $page = $this->history->record([new Change(Kind::Page, '7', 'Secret article', null, ['type' => 'layout', 'children' => [['type' => 'text', 'props' => ['content' => 'confidential']]]])], 1)[0];
+    $this->history->record([new Change(Kind::Library, 'l1', 'Hero', null, ['name' => 'Hero'])], 1);
+
+    $this->platform->restorePages = false;
+    $names = array_merge(...array_map(fn($g) => array_column($g['events'], 'name'), ($this->call)('history', [])->data['groups']));
+
+    expect($names)->toBe(['Hero'])
+        ->and(($this->call)('preview', ['id' => $page->id])->status)->toBe(403)
+        ->and(($this->call)('label', ['id' => $page->id, 'label' => 'x'])->status)->toBe(403);
+
+    $this->platform->restorePages = true;
+    expect(($this->call)('preview', ['id' => $page->id])->status)->toBe(200);
+});
+
+it('needs the manage right to change settings or remove a version name', function () {
+    $this->site->write(Kind::Library, 'l1', ['name' => 'Hero']);
+    $id = $this->store->query()[0]->id;
+    $this->platform->manage = false;
+
+    expect(($this->call)('settings', [])->data['can_manage'])->toBeFalse()
+        ->and(($this->call)('saveSettings', ['settings' => ['keep' => 5]])->status)->toBe(403)
+        ->and($this->platform->settings)->toBe([]);
+
+    // Naming is allowed; removing a name (which lets the version be pruned) is not.
+    ($this->call)('label', ['id' => $id, 'label' => 'Keep me']);
+    expect($this->store->get($id)->label)->toBe('Keep me')
+        ->and(($this->call)('label', ['id' => $id, 'label' => ''])->status)->toBe(403)
+        ->and($this->store->get($id)->label)->toBe('Keep me');
 });
 
 it('prunes with the stored retention settings', function () {
@@ -143,4 +175,33 @@ it('prunes with the stored retention settings', function () {
 
     expect(LayoutSync\Retention::run($this->store, $this->platform, 1_000 + 2 * 86400))->toBe(3)
         ->and($this->store->query(Kind::Library, 'l1'))->toHaveCount(5);
+});
+
+it('deletes credentials recorded by older versions on the next prune, named versions included', function () {
+    $secret = $this->history->record([new Change(Kind::ConfigGroup, '13:mailchimp_api', 'mailchimp_api', null, 'secret-key')], 1)[0];
+    $this->store->label($secret->id, 'Keep');
+    $this->history->record([new Change(Kind::ConfigGroup, 'header', 'header', null, ['a' => 1])], 1);
+
+    LayoutSync\Retention::run($this->store, $this->platform, time());
+
+    expect($this->store->query(Kind::ConfigGroup, '13:mailchimp_api'))->toBe([])
+        ->and($this->store->query(Kind::ConfigGroup, 'header'))->toHaveCount(1)
+        ->and($this->store->blob($secret->afterHash))->toBeNull();
+});
+
+it('refuses to restore a page to a version without a builder layout (it would empty the page)', function () {
+    $added = $this->history->record([new Change(Kind::Page, '7', 'Home', null, ['type' => 'layout'])], 1)[0];
+
+    $response = ($this->call)('restore', ['id' => $added->id, 'side' => 'before']);
+
+    expect($response->status)->toBe(400)
+        ->and($response->data['message'])->toContain('would empty the page')
+        ->and($this->store->query(Kind::Page, '7'))->toHaveCount(1);
+});
+
+it('lets a save through when the guard cannot read its own state', function () {
+    $this->platform->brokenState = true;
+    $listener = new LayoutSync\Listener\ConfigSaveListener($this->platform);
+
+    expect($listener->handle(['a' => 1, 'layout_sync' => ['base' => 'stale', 'tab' => 't']]))->toBe(['a' => 1]);
 });

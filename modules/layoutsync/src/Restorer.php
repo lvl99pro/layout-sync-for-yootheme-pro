@@ -31,11 +31,19 @@ final class Restorer
      * The live value is recorded first (as part of the `restored` event), so a restore can be undone.
      *
      * @return Event|null the `restored` event, or null when the item already has that value
+     * @throws \DomainException when the restore would empty a page (see below)
      */
     public function restore(int $eventId, int $author, string $side = 'after'): ?Event
     {
         $event = $this->event($eventId);
         $value = $this->version($event, $side);
+
+        // Only the builder layout of a page is recorded, not its other content. "No layout" means
+        // the page had ordinary content then, which is not in the history: writing it back would
+        // empty the page, and the undo could only bring the layout back.
+        if ($value === null && $event->kind === Kind::Page) {
+            throw new \DomainException('This page had no builder layout in that version, and its other content is not in the history. Restoring it would empty the page.');
+        }
         $live = $this->target->read($event->kind, $event->item);
 
         if (Json::encode($live) === Json::encode($value)) {

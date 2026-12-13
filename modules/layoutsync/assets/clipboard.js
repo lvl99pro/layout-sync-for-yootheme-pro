@@ -16,7 +16,8 @@
  * console warning — it never breaks the builder.
  *
  * Pasted JSON comes from another site: it is parsed strictly (known keys, bounded size and
- * depth, no prototype keys) and only ever handed to the builder as data.
+ * depth, no prototype keys) and only ever handed to the builder as data. UIkit inserts
+ * notification and dialog text as HTML, so every message is escaped before it reaches UIkit.
  */
 
 const FORMAT = 'layout-sync/clipboard';
@@ -24,6 +25,10 @@ const MAX_TEXT = 2_000_000;
 const MAX_NODES = 3000;
 const MAX_DEPTH = 30;
 const TYPE = /^[a-z0-9_-]{1,64}$/i;
+const VERSION = /^\d{1,3}\.\d{1,3}(\.\d{1,4})?(-[0-9a-z.]{1,20})?$/i;
+const MAX_PROPS_DEPTH = 20;
+// Builder methods the clipboard relies on; if one is missing, YOOtheme changed its builder.
+const BUILDER_API = ['after', 'append', 'parent', 'exists'];
 const MEDIA = /^(?!https?:|\/\/|data:|#|mailto:|tel:)[^\s"'<>]+\.(jpe?g|png|gif|webp|avif|svg|mp4|webm|ogg|pdf)$/i;
 const HINT_KEY = 'layoutSync.clipboardHint';
 
@@ -34,10 +39,30 @@ let disabled = false;
 
 // ---- helpers -------------------------------------------------------------------------------
 
+/** HTML-escapes text for UIkit, which inserts notification and dialog messages as HTML. */
+function esc(text) {
+    return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
 function notify(message, status = 'primary') {
     // Read at call time: the customizer replaces `yootheme.uikit` after this module loads.
     const uikit = window.yootheme?.uikit;
-    uikit?.notify ? uikit.notify(message, status) : console.info('[layout-sync]', message);
+    uikit?.notify ? uikit.notify(esc(message), status) : console.info('[layout-sync]', message);
+}
+
+function confirmDialog(message) {
+    return window.UIkit?.modal?.confirm
+        ? window.UIkit.modal.confirm(esc(message)).then(() => true, () => false)
+        : Promise.resolve(window.confirm(message));
+}
+
+function storage(key, value) {
+    // Blocked storage (privacy settings) throws: treat it as "hint already shown".
+    try {
+        return value === undefined ? localStorage.getItem(key) : localStorage.setItem(key, value);
+    } catch {
+        return '1';
+    }
 }
 
 function disable(reason) {
@@ -56,7 +81,7 @@ function current() {
         const vm = el.__vue__;
         const node = vm?.$props?.node;
         const builder = vm?._setupProxy?.Builder;
-        if (node?.type && node.type !== 'layout' && typeof builder?.after === 'function') return { node, builder };
+        if (node?.type && node.type !== 'layout' && builder && BUILDER_API.every((m) => typeof builder[m] === 'function')) return { node, builder };
     }
     // The pointer is on the builder but no node was found: the internal structure changed.
     if (insideBuilder(pointer) && pointer.closest('.yo-builder-element, [class*="yo-builder-section"]')) {
@@ -85,7 +110,7 @@ function walk(node, fn) {
     for (const child of node.children ?? []) walk(child, fn);
 }
 
-// Rewrite string values in place (deep), e.g. media paths.
+// Rewrite string values in place (deep), e.g. media paths. Depth is bounded by cleanNode.
 function mapStrings(value, fn) {
     if (Array.isArray(value)) return value.map((v) => mapStrings(v, fn));
     if (value && typeof value === 'object') {
@@ -112,9 +137,20 @@ function newer(a = '', b = '') {
 
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+// A type name that is also a property of every object (`constructor`, `toString`…) would pass
+// the builder's `type in types` lookup.
+const isInherited = (type) => type in Object.prototype;
+
+function depthOf(value, depth = 0) {
+    if (depth > MAX_PROPS_DEPTH) throw new Error('props too deep');
+    if (value && typeof value === 'object') for (const v of Object.values(value)) depthOf(v, depth + 1);
+}
+
 /** A clean copy of a node: known keys only, bounded; throws on anything unexpected. */
 function cleanNode(raw, depth = 0, count = { n: 0 }) {
-    if (!isPlain(raw) || typeof raw.type !== 'string' || !TYPE.test(raw.type)) throw new Error('not a builder node');
+    if (!isPlain(raw) || typeof raw.type !== 'string' || !TYPE.test(raw.type) || isInherited(raw.type) || raw.type === 'layout') {
+        throw new Error('not a builder node');
+    }
     if (depth > MAX_DEPTH || ++count.n > MAX_NODES) throw new Error('too large');
 
     const node = { type: raw.type };
@@ -123,6 +159,7 @@ function cleanNode(raw, depth = 0, count = { n: 0 }) {
     const object = (value, what) => {
         if (Array.isArray(value) && !value.length) return {};
         if (!isPlain(value)) throw new Error(`invalid ${what}`);
+        depthOf(value);
         return value;
     };
     if (raw.props !== undefined) node.props = object(raw.props, 'props');
@@ -142,14 +179,27 @@ function parse(text) {
         const data = JSON.parse(text, (key, value) => (key === '__proto__' || key === 'constructor' || key === 'prototype' ? undefined : value));
         if (!isPlain(data) || data.format !== FORMAT || data.v !== 1) return null;
         return {
-            yootheme: typeof data.yootheme === 'string' ? data.yootheme : '',
-            source: typeof data.source === 'string' && /^https?:\/\//.test(data.source) ? data.source : '',
+            yootheme: typeof data.yootheme === 'string' && VERSION.test(data.yootheme) ? data.yootheme : '',
+            source: sourceUrl(data.source),
             node: cleanNode(data.node),
         };
     } catch {
         return null;
     }
 }
+
+/** The copy's source site as an http(s) URL string, or ''. */
+function sourceUrl(value) {
+    if (typeof value !== 'string' || value.length > 2048) return '';
+    try {
+        const url = new URL(value);
+        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+    } catch {
+        return '';
+    }
+}
+
+const hostOf = (source) => (source && source !== site().root ? new URL(source).host : '');
 
 function envelope(node) {
     const copy = cleanNode(JSON.parse(JSON.stringify(node)));
@@ -161,13 +211,11 @@ function envelope(node) {
 /** Checks a pasted node against this site; returns an error message or ''. */
 async function checkPaste(builder, data) {
     const unknown = new Set();
-    walk(data.node, (n) => builder.exists(n) || unknown.add(n.type));
+    walk(data.node, (n) => (!isInherited(n.type) && builder.exists(n)) || unknown.add(n.type));
     if (unknown.size) return `Cannot paste: this site has no ${[...unknown].join(', ')} element.`;
 
     if (newer(data.yootheme, site().version)) {
-        const ok = await (window.UIkit?.modal?.confirm
-            ? window.UIkit.modal.confirm(`Copied from YOOtheme ${data.yootheme}; this site runs ${site().version}. Paste anyway?`).then(() => true, () => false)
-            : Promise.resolve(window.confirm(`Copied from YOOtheme ${data.yootheme}; this site runs ${site().version}. Paste anyway?`)));
+        const ok = await confirmDialog(`Copied from YOOtheme ${data.yootheme}; this site runs ${site().version}. Paste anyway?`);
         if (!ok) return 'Paste cancelled.';
     }
     return '';
@@ -176,7 +224,8 @@ async function checkPaste(builder, data) {
 function afterPaste(builder, data) {
     let bound = 0;
     walk(data.node, (n) => n.source && bound++);
-    const from = data.source && data.source !== site().root ? ` from ${new URL(data.source).host}` : '';
+    const host = hostOf(data.source);
+    const from = host ? ` from ${host}` : '';
     notify(`Pasted: ${title(builder, data.node)}${from}`, 'success');
     if (bound) notify(`${bound} dynamic content binding(s) came along; check they match this site.`, 'warning');
 }
@@ -190,6 +239,8 @@ function placement(builder, target, node) {
     const want = rank(node);
     let at = target;
     while (at && rank(at) > want) at = builder.parent(at);
+    // An element item belongs to its own element type only (`list_item` in `list`).
+    if (want === 5 && at && (rank(at) === 5 ? at.type !== node.type : `${at.type}_item` !== node.type)) return null;
     if (at && rank(at) === want) return () => builder.after(at, node);
     if (at && rank(at) === want - 1) return () => builder.append(at, node);
     return null;
@@ -222,21 +273,28 @@ async function onPaste(event) {
     if (!hovered) return notify('Hover over the place to paste, then press Ctrl/Cmd+V.', 'warning');
     const { node: target, builder } = hovered;
 
-    const error = await checkPaste(builder, data);
-    if (error) return notify(error, 'warning');
+    try {
+        const error = await checkPaste(builder, data);
+        if (error) return notify(error, 'warning');
 
-    const insert = placement(builder, target, data.node);
-    if (!insert) return notify(`${title(builder, data.node)} cannot go inside ${title(builder, target)}.`, 'warning');
+        const insert = placement(builder, target, data.node);
+        if (!insert) return notify(`${title(builder, data.node)} cannot go inside ${title(builder, target)}.`, 'warning');
 
-    const node = prepare(data);
-    insert();
-    afterPaste(builder, { ...data, node });
+        const node = prepare(data);
+        insert();
+        afterPaste(builder, { ...data, node });
+    } catch (e) {
+        // The builder API changed under us: stop instead of half-inserting on every paste.
+        console.error('[layout-sync] paste failed', e);
+        disable('paste failed (YOOtheme changed its builder?)');
+        notify('Paste failed; the Layout Sync clipboard is off until the page is reloaded.', 'danger');
+    }
 }
 
 function onPointerOver(event) {
     pointer = event.target;
-    if (!disabled && insideBuilder(pointer) && !localStorage.getItem(HINT_KEY)) {
-        localStorage.setItem(HINT_KEY, '1');
+    if (!disabled && insideBuilder(pointer) && !storage(HINT_KEY)) {
+        storage(HINT_KEY, '1');
         notify('Tip: hover any section, row or element and press Ctrl/Cmd+C to copy it. Paste it with Ctrl/Cmd+V on any page or site with Layout Sync.');
     }
 }
@@ -267,14 +325,19 @@ const ClipboardTab = {
                 this.error = `${title(builder, data.node)} is not an element: close this and paste it in the builder by hovering where it should go and pressing Ctrl/Cmd+V.`;
                 return;
             }
-            const error = await checkPaste(builder, data);
-            if (error) {
-                this.error = error;
-                return;
+            try {
+                const error = await checkPaste(builder, data);
+                if (error) {
+                    this.error = error;
+                    return;
+                }
+                const node = prepare(data);
+                this.$emit('resolve', node);
+                afterPaste(builder, { ...data, node });
+            } catch (e) {
+                console.error('[layout-sync] paste failed', e);
+                this.error = 'Paste failed: this YOOtheme version may not support the Layout Sync clipboard.';
             }
-            const node = prepare(data);
-            this.$emit('resolve', node);
-            afterPaste(builder, { ...data, node });
         },
     },
     render(h) {
@@ -292,7 +355,8 @@ const ClipboardTab = {
         ];
         if (this.error) children.push(h('p', { class: 'uk-text-danger', attrs: { 'data-layout-sync-paste-error': '' } }, this.error));
         if (this.data) {
-            const from = this.data.source && this.data.source !== site().root ? ` · ${new URL(this.data.source).host}` : '';
+            const host = hostOf(this.data.source);
+            const from = host ? ` · ${host}` : '';
             children.push(
                 h('div', { class: 'uk-flex uk-flex-middle uk-margin' }, [
                     h('div', { class: 'uk-flex-1' }, `${title(this.builder, this.data.node)}${from}`),

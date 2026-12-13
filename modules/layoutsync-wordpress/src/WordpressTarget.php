@@ -86,7 +86,7 @@ final class WordpressTarget implements Target
             $config[$group] = $value;
         }
         // Same encoding as YOOtheme's CustomizerController::save.
-        set_theme_mod('config', (string) json_encode($config, JSON_UNESCAPED_SLASHES));
+        set_theme_mod('config', json_encode($config, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
     private static function writeStorage(string $map, ?string $item, mixed $value): void
@@ -100,7 +100,7 @@ final class WordpressTarget implements Target
             $data[$map][$item] = $value;
         }
         // Same encoding as YOOtheme's WordPress Storage (no unescaped Unicode: collation safety).
-        update_option(self::STORAGE_OPTION, (string) json_encode($data, JSON_UNESCAPED_SLASHES), false);
+        update_option(self::STORAGE_OPTION, json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), false);
     }
 
     private static function writePage(int $id, mixed $layout): void
@@ -109,7 +109,7 @@ final class WordpressTarget implements Target
         if (is_array($layout)) {
             $builder = app(Builder::class);
             $json = Json::encode($layout);
-            $fulltext = json_encode($builder->withParams(['context' => 'save'])->load($json), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $fulltext = json_encode($builder->withParams(['context' => 'save'])->load($json), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             $intro = (string) $builder->withParams(['context' => 'content'])->render($json);
             $content = "{$intro}\n<!--more-->\n<!-- {$fulltext} -->";
         }

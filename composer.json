@@ -31,8 +31,10 @@
         "check": [
             "@lint",
             "@analyse",
-            "@test"
-        ]
+            "@test",
+            "@test-js"
+        ],
+        "test-js": "taskset -c 0-7 node --test 'tests/js/*.test.mjs'"
     },
     "config": {
         "platform": {

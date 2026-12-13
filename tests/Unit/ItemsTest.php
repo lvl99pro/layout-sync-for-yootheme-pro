@@ -23,6 +23,15 @@ it('never versions the API key or the tab token', function () {
     expect($changes)->toBe([]);
 });
 
+it('never versions credentials stored in the config, by key name', function () {
+    $changes = Items::config(['header' => 1], ['header' => 2, 'mailchimp_api' => 'k-1', 'cmonitor_api' => 'k-2', 'smtp_password' => 'p', 'x_token' => 't', 'bypass' => 1, 'compass' => 1]);
+
+    expect(array_map(fn($c) => $c->item, $changes))->toBe(['header', 'bypass', 'compass'])
+        ->and(Items::isSecret('13:mailchimp_api'))->toBeTrue()
+        ->and(Items::isSecret('api_docs'))->toBeFalse()
+        ->and(Items::isSecret('scripts'))->toBeFalse();
+});
+
 it('splits a storage write into template and library items, named by their name field', function () {
     $changes = Items::storage(
         ['templates' => ['t1' => ['name' => 'Blog']], 'library' => ['l1' => ['name' => 'Hero', 'v' => 1]]],

@@ -17,6 +17,9 @@ use YOOtheme\Http\Response;
  * Routes of the customizer History panel. YOOtheme's default route guards apply (CSRF header +
  * customizer access); each route also checks the platform permission (spec §6.3).
  * Every parameter comes from the client, so each one is validated here.
+ *
+ * A page event holds that page's content, so seeing it (list, preview, name) needs the same right
+ * as restoring it: theme access alone must not reveal articles the user cannot edit.
  */
 final class HistoryController
 {
@@ -49,7 +52,11 @@ final class HistoryController
 
         $names = [];
         $groups = [];
+        $visible = [];
         foreach ($events as $event) {
+            if ($event->kind === Kind::Page && !($visible[$event->item] ??= $platform->canRestore($event))) {
+                continue;
+            }
             $names[$event->authorId] ??= self::author($platform, $event->authorId);
             $last = array_key_last($groups);
             if ($last === null || $groups[$last]['id'] !== $event->groupId) {
@@ -77,11 +84,14 @@ final class HistoryController
 
     public static function preview(Request $request, Response $response, Restorer $restorer, Store $store, Platform $platform): Response
     {
+        if (!$platform->canView()) {
+            return self::error($response, 403, 'Insufficient User Rights.');
+        }
         $event = self::find($request, $store);
         if ($event === null) {
             return self::error($response, 404, 'Version not found.');
         }
-        if (!$platform->canView()) {
+        if (!self::canSee($platform, $event)) {
             return self::error($response, 403, 'Insufficient User Rights.');
         }
         $side = self::side($request, $event);
@@ -96,6 +106,9 @@ final class HistoryController
 
     public static function restore(Request $request, Response $response, Restorer $restorer, Store $store, Platform $platform): Response
     {
+        if (!$platform->canView()) {
+            return self::error($response, 403, 'Insufficient User Rights.');
+        }
         $event = self::find($request, $store);
         if ($event === null) {
             return self::error($response, 404, 'Version not found.');
@@ -108,23 +121,34 @@ final class HistoryController
             return self::error($response, 400, 'Invalid side.');
         }
 
-        $restored = $restorer->restore((int) $event->id, $platform->currentUser(), $side);
+        try {
+            $restored = $restorer->restore((int) $event->id, $platform->currentUser(), $side);
+        } catch (\DomainException $e) {
+            return self::error($response, 400, $e->getMessage());
+        }
 
         return $response->withJson(['restored' => $restored ? self::event($restored, $platform) : null]);
     }
 
+    /** Names a version (named versions are never pruned). Removing a name needs `canManage`. */
     public static function label(Request $request, Response $response, Store $store, Platform $platform): Response
     {
+        if (!$platform->canView()) {
+            return self::error($response, 403, 'Insufficient User Rights.');
+        }
         $event = self::find($request, $store);
         if ($event === null) {
             return self::error($response, 404, 'Version not found.');
         }
-        if (!$platform->canView()) {
+        if (!self::canSee($platform, $event)) {
             return self::error($response, 403, 'Insufficient User Rights.');
         }
 
         $label = trim(self::string($request, 'label') ?? '');
         $label = $label === '' ? null : mb_substr($label, 0, 255);
+        if ($label === null && $event->label !== null && !$platform->canManage()) {
+            return self::error($response, 403, 'Only an administrator can remove a version name.');
+        }
         $store->label((int) $event->id, $label);
 
         return $response->withJson(['label' => $label]);
@@ -136,14 +160,14 @@ final class HistoryController
             return self::error($response, 403, 'Insufficient User Rights.');
         }
 
-        return $response->withJson(Settings::load($platform)->toArray());
+        return $response->withJson(Settings::load($platform)->toArray() + ['can_manage' => $platform->canManage()]);
     }
 
     /** Saves the posted settings; missing keys keep their current value, all values are clamped. */
     public static function saveSettings(Request $request, Response $response, Platform $platform): Response
     {
-        if (!$platform->canView()) {
-            return self::error($response, 403, 'Insufficient User Rights.');
+        if (!$platform->canView() || !$platform->canManage()) {
+            return self::error($response, 403, 'Only an administrator can change the Layout Sync settings.');
         }
 
         $posted = $request->getParam('settings');
@@ -155,7 +179,7 @@ final class HistoryController
         $settings = Settings::fromArray(array_merge(Settings::load($platform)->toArray(), $posted));
         $platform->storeSettings($settings->toArray());
 
-        return $response->withJson($settings->toArray());
+        return $response->withJson($settings->toArray() + ['can_manage' => true]);
     }
 
     /**
@@ -181,6 +205,12 @@ final class HistoryController
             'side' => self::defaultSide($event),
             'canRestore' => $platform->canRestore($event),
         ];
+    }
+
+    /** Page events need the right to edit that page; everything else, the view right. */
+    private static function canSee(Platform $platform, Event $event): bool
+    {
+        return $event->kind === Kind::Page ? $platform->canRestore($event) : $platform->canView();
     }
 
     private static function author(Platform $platform, int $id): string

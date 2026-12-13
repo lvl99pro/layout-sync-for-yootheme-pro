@@ -58,7 +58,7 @@ final class Recorder
 
         $this->safely('storage', fn() => $this->history->storage(
             Json::decodeArray(Db::storageRaw()) ?? [],
-            Json::decodeArray(json_encode($storage)) ?? [],
+            Json::decodeArray(json_encode($storage, JSON_THROW_ON_ERROR)) ?? [],
             $this->platform->currentUser(),
         ));
     }
@@ -79,7 +79,7 @@ final class Recorder
             );
             $this->history->record($changes, $this->platform->currentUser(), $tab);
         });
-        $this->platform->recordLastWriter($style, $tab, $values);
+        $this->safely('last_writer', fn() => $this->platform->recordLastWriter($style, $tab, $values), ['style' => $style]);
 
         return $values;
     }

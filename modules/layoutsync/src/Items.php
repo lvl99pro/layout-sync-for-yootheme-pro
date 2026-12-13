@@ -12,9 +12,18 @@ final class Items
 {
     /**
      * Config keys that are never versioned: the YOOtheme API key (a secret, and stripped again
-     * by YOOtheme on save) and this plugin's own tab token.
+     * by YOOtheme on save) and this plugin's own tab token. Keys that look like secrets
+     * (`SECRET_KEY`) are skipped too.
      */
     public const IGNORED_CONFIG_KEYS = ['yootheme_apikey', 'layout_sync'];
+
+    /**
+     * Top-level config keys holding credentials, by name: YOOtheme keeps `mailchimp_api` and
+     * `cmonitor_api` (newsletter element) there; other plugins add more. History would keep them
+     * for years and show them in the preview. (The Google Maps key lives under `scripts`; it is
+     * public by design, sent to every visitor.)
+     */
+    public const SECRET_KEY = '/(^|_)(api|apikey|api_?key|secret|token|password|passwd|pass)$/i';
 
     /** Storage record maps that hold items. */
     public const STORAGE_MAPS = ['templates' => Kind::Template, 'library' => Kind::Library];
@@ -28,13 +37,21 @@ final class Items
     {
         $changes = [];
         foreach (self::keys($before, $after) as $key) {
-            if (in_array($key, self::IGNORED_CONFIG_KEYS, true)) {
+            if (in_array($key, self::IGNORED_CONFIG_KEYS, true) || self::isSecret($key)) {
                 continue;
             }
             $changes[] = new Change(Kind::ConfigGroup, $key, $key, $before[$key] ?? null, $after[$key] ?? null);
         }
 
         return self::changed($changes);
+    }
+
+    /** Is this config item (`key`, or `style:key` on Joomla) a credential that must not be kept? */
+    public static function isSecret(string $item): bool
+    {
+        $key = str_contains($item, ':') ? substr($item, strrpos($item, ':') + 1) : $item;
+
+        return preg_match(self::SECRET_KEY, $key) === 1;
     }
 
     /**
