@@ -97,7 +97,7 @@ final class JoomlaTarget implements Target
         } else {
             $config[$group] = $value;
         }
-        Db::setConfigRaw($style, (string) json_encode($config, JoomlaPlatform::JSON));
+        Db::setConfigRaw($style, json_encode($config, JoomlaPlatform::JSON | JSON_THROW_ON_ERROR));
         // No hook runs after this write: move the guard's reference so open tabs must reload.
         $this->platform->recordLastWriter($style, null, $config);
     }
@@ -112,7 +112,7 @@ final class JoomlaTarget implements Target
         } else {
             $data[$map][$item] = $value;
         }
-        Db::setStorageRaw((string) json_encode($data, JoomlaPlatform::JSON));
+        Db::setStorageRaw(json_encode($data, JoomlaPlatform::JSON | JSON_THROW_ON_ERROR));
     }
 
     /** Like YOOtheme's PageController::savePage: rendered introtext + builder JSON, saved by ArticleModel. */
@@ -133,7 +133,7 @@ final class JoomlaTarget implements Target
         if (is_array($layout)) {
             $builder = app(Builder::class);
             $json = Json::encode($layout);
-            $fulltext = json_encode($builder->withParams(['context' => 'save'])->load($json), JoomlaPlatform::JSON);
+            $fulltext = json_encode($builder->withParams(['context' => 'save'])->load($json), JoomlaPlatform::JSON | JSON_THROW_ON_ERROR);
             $data['fulltext'] = "<!-- {$fulltext} -->";
             $data['introtext'] = (string) $builder->withParams(['context' => 'content'])->render($json, ['prefix' => 'page']);
         }

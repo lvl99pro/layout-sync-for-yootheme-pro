@@ -267,13 +267,15 @@ if (!registry || typeof yoo().http !== 'function') {
             renderSettings(h) {
                 const s = this.settings;
                 if (!s) return h('div', { attrs: { 'uk-spinner': 'ratio: 0.5' } });
+                // Only users who may manage the plugin can change these (the server checks too).
+                const readonly = !s.can_manage;
 
                 const number = (key, label, min, max) =>
                     h('div', { class: 'uk-margin-small' }, [
                         h('label', { class: 'uk-form-label' }, this.$t(label)),
                         h('input', {
                             class: 'uk-input uk-form-small',
-                            attrs: { type: 'number', min, max, 'data-setting': key },
+                            attrs: { type: 'number', min, max, 'data-setting': key, disabled: readonly },
                             domProps: { value: s[key] },
                             on: { input: (ev) => (s[key] = Number(ev.target.value)) },
                         }),
@@ -282,7 +284,7 @@ if (!registry || typeof yoo().http !== 'function') {
                     h('label', { class: 'uk-display-block uk-margin-small' }, [
                         h('input', {
                             class: 'uk-checkbox uk-margin-small-right',
-                            attrs: { type: 'checkbox', 'data-setting': key },
+                            attrs: { type: 'checkbox', 'data-setting': key, disabled: readonly },
                             domProps: { checked: s[key] },
                             on: { change: (ev) => (s[key] = ev.target.checked) },
                         }),
@@ -295,7 +297,9 @@ if (!registry || typeof yoo().http !== 'function') {
                     check('clipboard', 'Copy and paste between pages and sites (Ctrl/Cmd+C/V)'),
                     check('guard', 'Refuse saves from a customizer tab with outdated settings'),
                     check('delete_on_uninstall', 'Delete the history when the plugin is uninstalled'),
-                    h('button', { class: 'uk-button uk-button-default uk-button-small', attrs: { type: 'button', 'data-settings-save': '' }, on: { click: () => this.saveSettings() } }, this.$t('Save settings')),
+                    readonly
+                        ? h('p', { class: 'uk-text-meta uk-margin-small', attrs: { 'data-settings-readonly': '' } }, this.$t('Only an administrator can change these settings.'))
+                        : h('button', { class: 'uk-button uk-button-default uk-button-small', attrs: { type: 'button', 'data-settings-save': '' }, on: { click: () => this.saveSettings() } }, this.$t('Save settings')),
                     this.settingsNote ? h('p', { class: 'uk-text-meta uk-margin-small', attrs: { 'data-settings-note': '' } }, this.settingsNote) : null,
                 ]);
             },

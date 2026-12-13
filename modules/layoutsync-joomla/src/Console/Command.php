@@ -70,7 +70,7 @@ final class Command extends AbstractCommand
                 'label' => $this->label($input, $io),
                 default => $this->prune($io),
             };
-        } catch (\InvalidArgumentException $e) {
+        } catch (\InvalidArgumentException|\DomainException $e) {
             $io->error($e->getMessage());
 
             return 1;

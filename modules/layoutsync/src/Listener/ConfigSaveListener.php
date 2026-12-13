@@ -30,13 +30,20 @@ final class ConfigSaveListener
         unset($values[ConflictGuard::TOKEN_KEY]);
         SaveContext::setTab(ConflictGuard::tab($token));
 
-        // Turned off in the settings (single-editor sites that dislike reloads): never refuse.
-        if (!Settings::load($this->platform)->guard) {
+        // The guard must never be the reason a save fails: if its own data cannot be read (a
+        // missing table, a database error), let the save through and log it.
+        try {
+            // Turned off in the settings (single-editor sites that dislike reloads): never refuse.
+            if (!Settings::load($this->platform)->guard) {
+                return $values;
+            }
+            $live = ConflictGuard::hash($this->platform->storedConfigRaw());
+            $last = $this->platform->lastConfigWriter();
+        } catch (\Throwable $e) {
+            Log::write('ERROR', 'guard_unavailable', ['error' => $e->getMessage()]);
+
             return $values;
         }
-
-        $live = ConflictGuard::hash($this->platform->storedConfigRaw());
-        $last = $this->platform->lastConfigWriter();
 
         if (!ConflictGuard::accepts($token, $live, $last)) {
             Log::write('WARN', 'stale_save_refused', ['tab' => SaveContext::tab(), 'last_author' => $last['author'] ?? null]);

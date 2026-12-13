@@ -31,4 +31,10 @@ interface Platform
 
     /** May the current user restore this event's item? Pages also need the right to edit that page. */
     public function canRestore(Event $event): bool;
+
+    /**
+     * May the current user change the plugin settings or remove a version's name? Both can
+     * shorten what the history keeps, so they need the right to manage the plugin itself.
+     */
+    public function canManage(): bool;
 }

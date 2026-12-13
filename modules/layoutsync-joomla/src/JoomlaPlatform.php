@@ -103,6 +103,12 @@ final class JoomlaPlatform implements Platform
             || ($user->authorise('core.edit.own', "com_content.article.{$event->item}") && Db::articleAuthor((int) $event->item) === (int) $user->id));
     }
 
+    /** The right to edit the plugin in the plugin manager, where the same settings live. */
+    public function canManage(): bool
+    {
+        return (bool) Factory::getApplication()->getIdentity()?->authorise('core.edit', 'com_plugins');
+    }
+
     /** @param array<mixed> $values */
     public function recordLastWriter(int $styleId, ?string $tab, array $values): void
     {

@@ -71,7 +71,7 @@ final class Db
     {
         $params = json_decode(self::styleParams($styleId), true);
         $params = ['config' => $encoded] + (is_array($params) ? $params : []);
-        $json = (string) json_encode($params, JSON_UNESCAPED_SLASHES);
+        $json = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         $db = self::db();
         $query = $db->getQuery(true)
@@ -137,7 +137,7 @@ final class Db
     public static function setPluginParams(array $params): void
     {
         $db = self::db();
-        $json = (string) json_encode($params, JSON_UNESCAPED_SLASHES);
+        $json = json_encode($params, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $query = $db->getQuery(true)
             ->update($db->quoteName('#__extensions'))
             ->set($db->quoteName('params') . ' = :params')
@@ -162,7 +162,7 @@ final class Db
     public static function setState(string $name, mixed $value): void
     {
         $db = self::db();
-        $json = (string) json_encode($value, JSON_UNESCAPED_SLASHES);
+        $json = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         // REPLACE keeps it one statement; name is the primary key.
         $db->setQuery(
             'REPLACE INTO ' . $db->quoteName('#__layoutsync_state') . ' (' . $db->quoteName('name') . ', ' . $db->quoteName('value') . ') VALUES (' . $db->quote($name) . ', ' . $db->quote($json) . ')',

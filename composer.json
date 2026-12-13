@@ -4,7 +4,7 @@
     "type": "project",
     "license": "MIT",
     "require": {
-        "php": ">=8.1"
+        "php": ">=8.3"
     },
     "require-dev": {
         "laravel/pint": "1.32.3",
@@ -31,8 +31,10 @@
         "check": [
             "@lint",
             "@analyse",
-            "@test"
-        ]
+            "@test",
+            "@test-js"
+        ],
+        "test-js": "taskset -c 0-7 node --test 'tests/js/*.test.mjs'"
     },
     "config": {
         "platform": {

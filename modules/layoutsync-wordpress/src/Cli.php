@@ -111,7 +111,11 @@ final class Cli
             \WP_CLI::error('Insufficient rights (run with --user=<admin>).');
         }
 
-        $restored = $this->restorer->restore((int) $event->id, $this->platform->currentUser(), isset($assoc['before']) ? 'before' : 'after');
+        try {
+            $restored = $this->restorer->restore((int) $event->id, $this->platform->currentUser(), isset($assoc['before']) ? 'before' : 'after');
+        } catch (\DomainException $e) {
+            \WP_CLI::error($e->getMessage());
+        }
         $restored === null
             ? \WP_CLI::success('Nothing to do: the live value already matches.')
             : \WP_CLI::success("Restored {$event->kind->value} '{$event->name}' (event {$restored->id}; undo with: restore {$restored->id} --before).");

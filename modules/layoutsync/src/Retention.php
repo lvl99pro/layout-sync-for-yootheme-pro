@@ -30,7 +30,6 @@ final class Retention
         return $ids;
     }
 
-    /** Applies the policy to every item, then drops unreferenced blobs. Returns events deleted. */
     /** Applies the policy from the settings. */
     public static function run(Store $store, Platform $platform, int $now): int
     {
@@ -39,11 +38,19 @@ final class Retention
         return self::prune($store, $now, $settings->keep, $settings->days);
     }
 
+    /**
+     * Applies the policy to every item, then drops unreferenced blobs. Returns events deleted.
+     * Credentials recorded by older versions (see Items::isSecret) are deleted outright, named
+     * versions included.
+     */
     public static function prune(Store $store, int $now, int $keep = self::KEEP, int $days = self::DAYS): int
     {
         $deleted = 0;
         foreach ($store->items() as [$kind, $item]) {
-            $ids = self::expired($store->query($kind, $item, PHP_INT_MAX), $now, $keep, $days);
+            $events = $store->query($kind, $item, PHP_INT_MAX);
+            $ids = $kind === Kind::ConfigGroup && Items::isSecret($item)
+                ? array_values(array_filter(array_map(static fn(Event $e) => $e->id, $events)))
+                : self::expired($events, $now, $keep, $days);
             $store->delete($ids);
             $deleted += count($ids);
         }

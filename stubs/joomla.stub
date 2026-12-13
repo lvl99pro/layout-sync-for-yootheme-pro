@@ -187,6 +187,7 @@ namespace Joomla\CMS\Extension {
 namespace Joomla\CMS\Application {
     class CMSApplication
     {
+        public function enqueueMessage(string $msg, string $type = 'message'): void {}
         public function getIdentity(): ?\Joomla\CMS\User\User {}
         public function getDispatcher(): \Joomla\Event\DispatcherInterface {}
         public function bootComponent(string $component): \Joomla\CMS\Extension\ComponentInterface {}

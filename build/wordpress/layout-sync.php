@@ -3,11 +3,13 @@
  * Plugin Name: Layout Sync for YOOtheme Pro
  * Description: Version history, restore and a concurrent-save guard for YOOtheme Pro settings, templates, library and page layouts. Not affiliated with YOOtheme GmbH.
  * Version: {{VERSION}}
+ * Author: Lucas C.S.
+ * Author URI: https://github.com/lucascouts
  * License: MIT
  * License URI: https://opensource.org/license/mit
  * Text Domain: layoutsync
  * Requires at least: 6.4
- * Requires PHP: 8.1
+ * Requires PHP: 8.3
  */
 
 defined('ABSPATH') || exit();

@@ -76,4 +76,9 @@ final class WordpressPlatform implements Platform
     {
         return $event->kind === Kind::Page ? current_user_can('edit_post', (int) $event->item) : $this->canView();
     }
+
+    public function canManage(): bool
+    {
+        return current_user_can('manage_options');
+    }
 }

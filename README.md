@@ -24,8 +24,9 @@ its owners.
   author, date, one item), named versions, and a restore modal that previews the change
   (live → that version, element titles in the labels). After a restore it offers **Reload**, since
   the open tab still holds the old data. A recent wipe shows a banner with one-click restore.
-  Rights: `edit_theme_options` (WordPress) or `core.edit` on `com_templates` (Joomla); pages also
-  need the right to edit that page/article.
+  Rights: `edit_theme_options` (WordPress) or `core.edit` on `com_templates` (Joomla); page
+  events (listing, preview, naming, restore) also need the right to edit that page/article.
+  Config keys named like credentials (`mailchimp_api`, `*_token`, `*_secret`…) are never kept.
 - **Restore** from the panel, WP-CLI or the Joomla console. The current value is recorded first,
   so every restore can be undone.
 - **Clipboard** between pages and sites: hover a section, row, column or element in the builder
@@ -59,8 +60,9 @@ php cli/joomla.php layoutsync:prune
 
 ## Settings
 
-Customizer → Settings → History → **Layout Sync settings** (same right as viewing the history;
-on Joomla also in the plugin manager):
+Customizer → Settings → History → **Layout Sync settings** (on Joomla also in the plugin
+manager). Changing them needs the right to manage the plugin: `manage_options` (WordPress) or
+`core.edit` on `com_plugins` (Joomla); other customizer users see them read-only.
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -102,6 +104,9 @@ Install or upgrade with the package from `bin/build.sh joomla`. Tables come from
 and, on upgrades, from `sql/updates/mysql/`. The plugin files must be writable by the web user,
 or Joomla aborts the upgrade halfway.
 
+Joomla: MySQL or MariaDB only (the install SQL and two queries are MySQL-specific; PostgreSQL is
+not supported).
+
 A failure while recording is logged as JSON on the PHP error log
 (`{"plugin":"layoutsync","level":"ERROR","event":"record_failed",…}`) and never blocks the save.
 History is kept on uninstall unless the "Delete history on uninstall" setting is on (or, on
@@ -119,7 +124,7 @@ YOOtheme code. YOOtheme 5.0.56: all 12 (WordPress) / 13 (Joomla) markers pass.
 ## Layout
 
 ```
-modules/layoutsync/            core, plain PHP 8.1 (no WordPress): Diff, Items, History, Store,
+modules/layoutsync/            core, plain PHP 8.3 (no WordPress): Diff, Items, History, Store,
                                ConflictGuard, WipeGuard, Retention, Restorer, YOOtheme listeners,
                                Http/HistoryController (panel routes), assets/panel.js, clipboard.js
 modules/layoutsync-wordpress/  Schema, WpdbStore, WordpressTarget, Recorder, Cli, Maintenance
@@ -135,9 +140,9 @@ tests/e2e/                     sandbox suites (WP-CLI, browser)
 ## Checks (all local)
 
 ```
-composer check                     # Pint, PHPStan level 8, Pest (46 tests)
+composer check                     # Pint, PHPStan level 8, Pest (52 tests), node --test (10 JS tests)
 bin/audit yootheme_wp_5.0.56.zip   # does this YOOtheme still have what Layout Sync relies on?
-bin/build.sh all 0.1.0             # dist/layoutsync-{wordpress,joomla}-0.1.0.zip + SHA256SUMS;
+bin/build.sh all 0.2.0             # dist/layoutsync-{wordpress,joomla}-0.2.0.zip + SHA256SUMS;
                                    # reproducible: same commit, same bytes (times from the commit)
 act -j check                       # the GitHub CI job, locally (static checks, unit tests, build)
 pre-commit run --all-files         # gitleaks

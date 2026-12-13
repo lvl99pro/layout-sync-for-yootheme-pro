@@ -85,7 +85,7 @@ js '() => (localStorage.removeItem("layoutSync.clipboardHint"), 1)' >/dev/null
 pw hover 'h3:text-is("Clip Alpha")'; pw press Control+c; sleep 1
 c=$(clip)
 check "P1 envelope" "$c" '"format":"layout-sync/clipboard"'
-check "P1 version stamp" "$c" '"yootheme":"5.0.56"'
+check "P1 version stamp" "$c" "\"yootheme\":\"$(wp theme get yootheme --field=version)\""
 check "P1 media made absolute" "$c" "\"image\":\"$WP/$IMG\""
 check "P1 notification" "$(notes)" 'success: Copied: Clip Alpha'
 check "P10 hint shown once" "$(notes)" 'Tip: hover any section'
